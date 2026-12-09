@@ -59,8 +59,7 @@ devops-toolkit/
 | `terraform.tfvars.example` | Every required variable plus the most useful optional ones, with comments. No real values |
 | `backend.tf.example` | Remote backend snippet (see 2.9). The real `backend.tf` is created by the user |
 | `README.md` | Follows the README template (section 3) |
-
-`.terraform.lock.hcl` is **not** committed in this library: each user generates it on first `terraform init` on their own platform and should commit it in *their* copy.
+| `.terraform.lock.hcl` | Provider lock file, **committed**, with checksums for `linux_amd64`, `darwin_arm64` and `windows_amd64` (see 2.11) |
 
 ### 2.3 Versions
 
@@ -278,6 +277,23 @@ terraform {
 - `locals.tf` / `locals {}` for computed names and tag maps; no repeated string building.
 - Comments explain *why*, not *what*.
 
+### 2.11 Provider lock files and plugin cache
+
+- Every service folder commits its `.terraform.lock.hcl`, so `terraform init` installs the same checksum-verified provider versions on every machine and in CI.
+- Generate or refresh it (new folder, provider added, provider upgrade) for all three platforms, otherwise users on a missing platform get a checksum error:
+
+  ```bash
+  terraform providers lock -platform=linux_amd64 -platform=darwin_arm64 -platform=windows_amd64
+  ```
+
+  Folders that pin the same provider constraint get identical provider blocks, so a block may be copied from another folder's lock file. `terraform init -backend=false` must then leave the file unchanged.
+- Speed up `init` with a shared plugin cache (one-time setup per machine; CI sets `TF_PLUGIN_CACHE_DIR` instead):
+
+  ```bash
+  mkdir -p ~/.terraform.d/plugin-cache
+  echo 'plugin_cache_dir = "$HOME/.terraform.d/plugin-cache"' >> ~/.terraformrc
+  ```
+
 ---
 
 ## 3. README template (every service folder)
@@ -328,7 +344,7 @@ tflint --config "$(git rev-parse --show-toplevel)/.tflint.hcl"
 
 - Fix **every** error before finishing a phase. Warnings are fixed or justified.
 - **Never run `terraform plan` against real accounts, and never run `terraform apply`.** Applying is the user's job.
-- Clean up afterwards: `.terraform/` and `.terraform.lock.hcl` created by validation are not committed.
+- Clean up afterwards: `.terraform/` is never committed. `.terraform.lock.hcl` is committed and must not change during validation (see 2.11).
 - CI (`.github/workflows/terraform-ci.yml`) runs the same checks on every folder that contains `versions.tf`.
 
 ---

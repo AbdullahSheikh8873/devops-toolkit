@@ -16,8 +16,7 @@ override.tf.json
 *_override.tf.json
 .terraformrc
 terraform.rc
-# Lock files are generated per user/platform in this template library (see CONVENTIONS.md 2.2)
-.terraform.lock.hcl
+# .terraform.lock.hcl IS committed (linux_amd64, darwin_arm64, windows_amd64 hashes; see CONVENTIONS.md 2.11)
 # Real backend config; only backend.tf.example is committed
 backend.tf
 
