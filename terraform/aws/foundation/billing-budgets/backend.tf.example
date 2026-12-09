@@ -1,0 +1,12 @@
+# Copy to backend.tf to keep state in the S3 bucket from terraform/aws/00-backend.
+# In a brand-new account you will usually apply this folder BEFORE 00-backend
+# (local state), then migrate later with: terraform init -migrate-state
+terraform {
+  backend "s3" {
+    bucket       = "<state_bucket_name>"
+    key          = "aws/foundation/billing-budgets/terraform.tfstate"
+    region       = "us-east-1"
+    encrypt      = true
+    use_lockfile = true
+  }
+}

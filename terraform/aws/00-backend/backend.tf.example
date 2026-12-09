@@ -1,0 +1,17 @@
+# This folder bootstraps the state bucket, so it starts with LOCAL state.
+#
+# Optional, after the first `terraform apply`: move this folder's own state into
+# the bucket it just created.
+#   1. Copy this file to backend.tf and fill in the values from `terraform output`.
+#   2. Run: terraform init -migrate-state
+#
+# Keep a local copy of terraform.tfstate until the migration is verified.
+terraform {
+  backend "s3" {
+    bucket       = "<state_bucket_name output>"
+    key          = "aws/00-backend/terraform.tfstate"
+    region       = "us-east-1"
+    encrypt      = true
+    use_lockfile = true
+  }
+}

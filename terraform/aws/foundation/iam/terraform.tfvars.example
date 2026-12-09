@@ -1,0 +1,55 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+region      = "us-east-1"
+
+# --- Password policy (one per account) --------------------------------------
+manage_password_policy = true
+password_policy = {
+  minimum_password_length   = 14
+  max_password_age          = 90
+  password_reuse_prevention = 24
+}
+
+# --- Groups (keys become <project>-<env>-<key>) -----------------------------
+# groups = {
+#   admins     = { managed_policy_names = ["AdministratorAccess"] }
+#   developers = { managed_policy_names = ["PowerUserAccess", "IAMReadOnlyAccess"] }
+#   read-only  = { managed_policy_names = ["ReadOnlyAccess"] }
+#   billing    = { managed_policy_names = ["job-function/Billing"] }
+# }
+enforce_mfa = true
+
+# --- Optional users (prefer IAM Identity Center for people) -----------------
+users = {
+  # "alice" = { groups = ["admins"] }
+  # "bob"   = { groups = ["developers"] }
+  # "ci-legacy" = { groups = ["read-only"], console_access = false }
+}
+# pgp_key = "keybase:alice" # encrypt initial passwords instead of a sensitive output
+
+# --- EC2 instance role ------------------------------------------------------
+create_ec2_instance_role         = true
+ec2_role_attach_cloudwatch_agent = true
+
+# --- GitHub Actions OIDC ----------------------------------------------------
+enable_github_oidc = false
+# github_org          = "my-org"
+# github_repo         = "my-repo"
+# github_branches     = ["main"]
+# github_environments = ["production"]
+# github_role_policy_arns = ["arn:aws:iam::aws:policy/ReadOnlyAccess"]
+# Account already has the GitHub OIDC provider?
+# create_github_oidc_provider = false
+# github_oidc_provider_arn    = "arn:aws:iam::111122223333:oidc-provider/token.actions.githubusercontent.com"
+
+# --- Example least-privilege policy -----------------------------------------
+create_example_app_policy = true
+# example_app_bucket_name = "acme-dev-app-data"
+example_app_bucket_prefix         = "app/"
+attach_example_policy_to_ec2_role = false

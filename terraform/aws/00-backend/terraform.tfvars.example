@@ -1,0 +1,25 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"         # 2-21 chars, lowercase, used as name prefix
+owner   = "platform-team"
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"       # dev | staging | prod
+region      = "us-east-1"
+
+# --- State bucket -----------------------------------------------------------
+# bucket_name   = "acme-dev-tfstate-unique123" # default: <project>-<env>-tfstate-<random>
+sse_algorithm = "aws:kms" # or "AES256" to avoid KMS cost (~$1/month)
+# kms_key_arn = "arn:aws:kms:us-east-1:111122223333:key/..." # reuse an existing key
+
+noncurrent_version_expiration_days = 90
+noncurrent_versions_to_keep        = 10
+
+# Practice accounts only: lets `terraform destroy` empty the bucket.
+force_destroy = false
+
+# --- Legacy locking (Terraform < 1.10) --------------------------------------
+create_dynamodb_lock_table = false
+
+# tags = { CostCenter = "1234" }

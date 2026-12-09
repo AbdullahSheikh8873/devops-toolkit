@@ -1,0 +1,41 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+region      = "us-east-1"
+
+# --- Addressing -------------------------------------------------------------
+vpc_cidr = "10.0.0.0/16"
+az_count = 2
+# Default layout on a /16 (subnet_newbits = 8 -> /24s):
+#   public   10.0.0.0/24,  10.0.1.0/24
+#   private  10.0.10.0/24, 10.0.11.0/24
+#   database 10.0.20.0/24, 10.0.21.0/24
+# Or set them explicitly (one per AZ):
+# public_subnet_cidrs   = ["10.0.0.0/24", "10.0.1.0/24"]
+# private_subnet_cidrs  = ["10.0.10.0/24", "10.0.11.0/24"]
+# database_subnet_cidrs = ["10.0.20.0/24", "10.0.21.0/24"]
+
+map_public_ip_on_launch      = false
+create_database_subnet_group = true
+
+# --- NAT Gateway (~$33/month each) ------------------------------------------
+enable_nat_gateway = false
+single_nat_gateway = true # false = one per AZ (HA, ~$33 x az_count)
+
+# --- Flow logs --------------------------------------------------------------
+enable_flow_logs         = true
+flow_logs_traffic_type   = "REJECT" # ACCEPT | REJECT | ALL
+flow_logs_retention_days = 14
+
+# --- Endpoints --------------------------------------------------------------
+enable_s3_gateway_endpoint = true
+# ~$7.30/month per endpoint per AZ. SSM trio = Session Manager without NAT:
+# interface_endpoints = ["ssm", "ssmmessages", "ec2messages"]
+# Add ECR pulls without NAT:
+# interface_endpoints = ["ssm", "ssmmessages", "ec2messages", "ecr.api", "ecr.dkr", "logs"]
+interface_endpoints = []

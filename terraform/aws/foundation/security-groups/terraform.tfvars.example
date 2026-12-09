@@ -1,0 +1,30 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+# From foundation/vpc: terraform output -raw vpc_id
+vpc_id = "vpc-0123456789abcdef0"
+
+# Your public IP: curl -s https://checkip.amazonaws.com  -> "203.0.113.10/32"
+ssh_allowed_cidrs = ["203.0.113.10/32"]
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+region      = "us-east-1"
+
+# --- Tiers ------------------------------------------------------------------
+app_ports              = [80] # e.g. [80, 8080]
+allow_ssh_from_bastion = true
+
+database_engine = "postgres" # postgres | mysql | mariadb | aurora-postgresql | aurora-mysql | sqlserver | oracle
+# database_port = 5433       # override the engine default
+redis_port = 6379
+
+# Restrict who can reach the ALB (default: whole internet)
+# alb_ingress_cidrs_ipv4 = ["203.0.113.0/24"]
+# alb_ingress_cidrs_ipv6 = []
+
+# Narrow outbound access of app/bastion for production
+# app_egress_cidrs_ipv4 = ["10.0.0.0/16"]

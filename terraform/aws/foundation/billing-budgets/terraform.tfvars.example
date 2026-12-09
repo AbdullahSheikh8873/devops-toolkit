@@ -1,0 +1,40 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project      = "acme"
+owner        = "platform-team"
+alert_emails = ["you@example.com"]
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+region      = "us-east-1" # Budgets / Cost Explorer are served from us-east-1
+
+# --- Monthly budget ---------------------------------------------------------
+monthly_budget_limit      = 10 # USD
+actual_alert_thresholds   = [50, 80, 100]
+forecast_alert_thresholds = [100]
+
+# --- Optional per-service budgets -------------------------------------------
+service_budgets = {
+  # ec2 = {
+  #   service = "Amazon Elastic Compute Cloud - Compute"
+  #   limit   = 5
+  # }
+  # rds = {
+  #   service = "Amazon Relational Database Service"
+  #   limit   = 5
+  # }
+}
+
+# --- Cost Anomaly Detection -------------------------------------------------
+enable_anomaly_detection = true
+anomaly_threshold_usd    = 5
+anomaly_alert_frequency  = "DAILY"
+# Account already has "Default-Services-Monitor"? Find it with:
+#   aws ce get-anomaly-monitors --query 'AnomalyMonitors[].MonitorArn'
+# create_anomaly_monitor       = false
+# existing_anomaly_monitor_arn = "arn:aws:ce::111122223333:anomalymonitor/..."
+
+# --- Cost allocation tags (enable after resources with these tags exist) ----
+activate_cost_allocation_tags = false
+cost_allocation_tag_keys      = ["Project", "Environment"]
