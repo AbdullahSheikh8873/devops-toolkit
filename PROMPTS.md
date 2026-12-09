@@ -68,7 +68,7 @@ TERRAFORM RULES
 - Dependencies on other services (e.g. vpc_id, subnet_ids) come in as input variables. The README shows how to get them from the other folder's outputs (`terraform output`).
 - Required files in every service folder:
   versions.tf (terraform >= 1.10, provider pinned with ~>), providers.tf, main.tf (split into extra files like iam.tf if large), variables.tf (every variable has type + description + validation where sensible), outputs.tf (every output has a description), terraform.tfvars.example, backend.tf.example, README.md.
-- Use the latest stable major versions: AWS provider ~> 6.x, azurerm ~> 4.x. Check the Terraform Registry for current versions.
+- Use the latest stable major versions: AWS provider ~> 6.x, azurerm ~> 5.x. Check the Terraform Registry for current versions.
 - AWS: use provider `default_tags` with Project, Environment, Owner, ManagedBy="Terraform". Azure: a local `common_tags` map applied to every resource.
 - Naming: "${var.project}-${var.environment}-<resource>" (Azure: follow CAF abbreviations, e.g. rg-, vnet-, kv-).
 - Default region: AWS us-east-1, Azure eastus (both variables).
@@ -274,19 +274,24 @@ Finish with the validation steps for all folders in this phase, fix all errors, 
 ## Phase 5 — Azure Foundation + Compute
 
 ```text
-Read CONVENTIONS.md first and follow it strictly. This is Phase 5: Azure foundation and compute. Use azurerm ~> 4.x (subscription_id is required in the provider block in v4: take it from a variable or the ARM_SUBSCRIPTION_ID env var and document this). Each folder is self-contained and takes resource_group_name / subnet_id etc. as inputs, OR creates its own resource group when var.create_resource_group = true.
+Read CONVENTIONS.md first and follow it strictly. This is Phase 5: Azure foundation and compute. Use azurerm ~> 5.x (current major) and azuread ~> 3.x. azurerm 5.x rules:
+- subscription_id is not needed for `terraform validate` but is required for plan/apply. Take it from var.subscription_id (default null), which falls back to the ARM_SUBSCRIPTION_ID env var or the az CLI default subscription; document this in every README.
+- 5.x no longer registers Azure Resource Providers automatically (resource_provider_registrations defaults to "none", skip_provider_registration was removed). Each folder sets `resource_providers_to_register` from a variable pre-filled with exactly the providers it needs (e.g. Microsoft.ContainerService for AKS, Microsoft.App for Container Apps). The README lists them with the `az provider register --namespace <ns>` alternative for users without register permission.
+- enhanced_validation now lives inside the features block and is off by default; leave it off.
+- Never use resources or attributes removed in 5.0. Check the azurerm 5.0 upgrade guide and the 5.x resource docs on the Terraform Registry.
+Each folder is self-contained and takes resource_group_name / subnet_id etc. as inputs, OR creates its own resource group when var.create_resource_group = true.
 
 terraform/azure/00-backend/
-- Resource group, Storage Account (TLS 1.2, no public blob access, versioning, soft delete), container "tfstate". README shows the azurerm backend block and the az login steps.
+- Resource group, Storage Account (TLS 1.2, no public blob access, versioning, soft delete), container "tfstate" (azurerm_storage_container with storage_account_id: storage_account_name was removed in 5.0). README shows the azurerm backend block and the az login steps.
 
 terraform/azure/foundation/resource-group/
 - Resource group(s) from a map variable, optional CanNotDelete management lock.
 
 terraform/azure/foundation/rbac-identity/
-- User-assigned managed identity, role assignments from a list variable (scope, role name, principal), custom role definition example, GitHub Actions federated identity credential (OIDC) on an Entra app registration (azuread provider).
+- User-assigned managed identity, role assignments from a list variable (scope, role name, principal), custom role definition example, GitHub Actions federated identity credential (OIDC) on an Entra app registration (azuread provider). If a federated credential is also added to the managed identity (azurerm_federated_identity_credential), use user_assigned_identity_id (parent_id was removed in 5.0).
 
 terraform/azure/foundation/vnet/
-- VNet, subnets from a map (app, data, aks, AzureBastionSubnet, AppGatewaySubnet), optional NAT Gateway toggle, service endpoints / delegations as variables.
+- VNet, subnets from a map (app, data, aks, AzureBastionSubnet, AppGatewaySubnet), optional NAT Gateway toggle, service endpoints / delegations as variables. Service endpoints use the `service_endpoint` block (the `service_endpoints` list was removed in 5.0).
 
 terraform/azure/foundation/nsg/
 - NSGs with rules from variables (web 80/443, ssh from var.ssh_allowed_cidrs, deny-all inbound defaults), subnet associations.
@@ -295,20 +300,20 @@ terraform/azure/compute/virtual-machine/
 - Ubuntu 24.04 Linux VM (Standard_B1s default), NIC, optional public IP, SSH key auth only (password disabled), managed disk encryption, cloud-init custom_data installing nginx, system-assigned identity, boot diagnostics.
 
 terraform/azure/compute/vmss/
-- Linux VM Scale Set (Uniform or Flexible variable), autoscale settings on CPU, optional Load Balancer backend pool attachment, rolling upgrade policy.
+- Linux VM Scale Set (Uniform or Flexible variable), autoscale settings on CPU, optional Load Balancer backend pool attachment, rolling upgrade policy. Use the 5.x attribute names (automatic_os_upgrade_enabled, automatic_rollback_enabled, accelerated_networking_enabled, ip_forwarding_enabled).
 
 terraform/azure/compute/app-service/
-- Linux Service Plan (B1 default) + Linux Web App (runtime stack variable or container image), HTTPS only, managed identity, app settings, optional Key Vault references, staging slot toggle.
+- Linux Service Plan (azurerm_service_plan, B1 default) + Linux Web App (azurerm_linux_web_app, runtime stack variable or container image), HTTPS only, managed identity, app settings, optional Key Vault references, staging slot toggle. The legacy azurerm_app_service* resources were removed in 5.0.
 
 terraform/azure/compute/function-app/
-- Storage account, Flex Consumption or Consumption plan (variable), Linux Function App (Python), Application Insights, managed identity.
+- Storage account, Flex Consumption (azurerm_function_app_flex_consumption) or Consumption plan (azurerm_linux_function_app) via variable, Python runtime, Application Insights, managed identity. azurerm_function_app was removed in 5.0.
 
 terraform/azure/compute/aks/
-- AKS cluster (latest supported version variable), system node pool (Standard_B2s default), optional user node pool, Azure CNI Overlay, managed identity, workload identity + OIDC issuer, Azure RBAC for Kubernetes, Container Insights to a Log Analytics workspace ID input, AcrPull role assignment for an ACR ID input.
+- AKS cluster (latest supported version variable), system node pool (Standard_B2s default), optional user node pool, Azure CNI Overlay, managed identity, workload identity + OIDC issuer (default true in 5.x; set it explicitly), Azure RBAC for Kubernetes, Container Insights to a Log Analytics workspace ID input, AcrPull role assignment for an ACR ID input. The node_provisioning_profile block is required in 5.x.
 - README: cost warning and the az aks get-credentials command.
 
 terraform/azure/compute/container-apps/
-- Container Apps environment (Log Analytics), container app with sample image, ingress, scale rules, managed identity, optional ACR pull.
+- Container Apps environment (Log Analytics: in 5.x set logs_destination = "log-analytics", otherwise log_analytics_workspace_id cannot be used), container app with sample image, ingress, scale rules, managed identity, optional ACR pull.
 
 Finish with the validation steps for all 11 folders, fix all errors, commit, and report the status table.
 ```
@@ -318,49 +323,49 @@ Finish with the validation steps for all 11 folders, fix all errors, commit, and
 ## Phase 6 — Azure Networking, Storage, Database, Security, Monitoring, CI/CD
 
 ```text
-Read CONVENTIONS.md first and follow it strictly. This is Phase 6. Each folder is self-contained.
+Read CONVENTIONS.md first and follow it strictly. This is Phase 6. Each folder is self-contained. Same azurerm ~> 5.x rules as Phase 5: subscription_id from var.subscription_id / ARM_SUBSCRIPTION_ID / az CLI, `resource_providers_to_register` with only the providers each folder needs (listed in its README), and no resources or attributes removed in 5.0 (check the azurerm 5.0 upgrade guide).
 
 terraform/azure/networking/load-balancer/
-- Standard Load Balancer, public IP, backend pool, health probe, LB rule, optional inbound NAT rule for SSH.
+- Standard Load Balancer, public IP, backend pool, health probe, LB rule, optional inbound NAT rule for SSH. Use floating_ip_enabled / tcp_reset_enabled (the enable_* names were removed in 5.0).
 
 terraform/azure/networking/application-gateway/
-- Application Gateway v2 (WAF_v2 tier toggle), autoscale min/max, HTTP listener, optional HTTPS listener with a Key Vault certificate, backend pool, health probe, WAF policy. Cost warning in README.
+- Application Gateway v2 (WAF_v2 tier toggle), autoscale min/max, HTTP listener, optional HTTPS listener with a Key Vault certificate, backend pool, health probe, WAF policy. Use http2_enabled (enable_http2 was removed in 5.0). Cost warning in README.
 
 terraform/azure/networking/front-door/
-- Azure Front Door Standard profile, endpoint, origin group + origin (hostname input), route, optional custom domain, optional WAF policy (Premium note).
+- Azure Front Door Standard profile, endpoint, origin group + origin (hostname input), route, optional custom domain (tls.minimum_version, not the removed tls.minimum_tls_version), optional WAF policy (Premium note).
 
 terraform/azure/networking/dns-zone/
-- Public DNS zone, A / CNAME / TXT records from map variables, optional Private DNS zone linked to a VNet.
+- Public DNS zone, A / CNAME / TXT records from map variables, optional Private DNS zone linked to a VNet. In 5.x the private DNS records and the VNet link take private_dns_zone_id (zone_name / private_dns_zone_name / resource_group_name were removed).
 
 terraform/azure/networking/bastion/
 - Azure Bastion (Basic/Standard/Developer SKU variable) in AzureBastionSubnet with public IP.
 
 terraform/azure/storage/storage-account/
-- StorageV2 account, TLS 1.2, public access disabled, blob versioning + soft delete, containers from a list, lifecycle management policy, optional private endpoint.
+- StorageV2 account, TLS 1.2, public access disabled, blob versioning + soft delete, containers from a list (azurerm_storage_container with storage_account_id), lifecycle management policy, optional private endpoint. In 5.x the static_website and queue_properties blocks were removed (separate resources now) and allow_nested_items_to_be_public defaults to false.
 
 terraform/azure/storage/acr/
-- Azure Container Registry (Basic default), admin disabled, optional geo-replication (Premium), retention policy note, AcrPull/AcrPush role assignments from variables.
+- Azure Container Registry (Basic default), admin disabled, optional geo-replication (Premium; global_endpoint_routing_enabled is required in each georeplications block in 5.x), retention policy note, AcrPull/AcrPush role assignments from variables. Note: in 5.x the encryption block is only for customer-managed keys and is empty by default; Azure still encrypts at rest with platform-managed keys.
 
 terraform/azure/database/azure-sql/
-- SQL Server with Entra ID admin + generated SQL admin password stored in Key Vault (key_vault_id input, optional), database (Basic / serverless General Purpose variable), firewall rules, TDE, auditing toggle.
+- SQL Server (minimum_tls_version "1.2") with Entra ID admin + generated SQL admin password stored in Key Vault (key_vault_id input, optional), database (Basic / serverless General Purpose variable), firewall rules, TDE, auditing toggle (auditing uses blob_storage_endpoint: storage_endpoint was removed in 5.0).
 
 terraform/azure/database/postgresql-flexible/
 - PostgreSQL Flexible Server (B_Standard_B1ms default), version variable, public access with firewall OR private VNet integration (variable), backup retention, HA toggle, generated password.
 
 terraform/azure/database/cosmos-db/
-- Cosmos DB account (NoSQL API, serverless capacity default), database + container with partition key, consistency level variable, backup policy.
+- Cosmos DB account (NoSQL API, serverless capacity default, minimal_tls_version "Tls12", local_authentication_enabled variable: local_authentication_disabled was removed in 5.0), database + container with partition key, consistency level variable, backup policy.
 
 terraform/azure/database/redis-cache/
-- Azure Cache for Redis (Basic C0 default), TLS 1.2 only, non-SSL port disabled. README notes Azure Managed Redis as the newer option.
+- Azure Cache for Redis (azurerm_redis_cache, Basic C0 default), TLS 1.2 only, non-SSL port disabled. README notes Azure Managed Redis (azurerm_managed_redis) as the newer option.
 
 terraform/azure/security/key-vault/
-- Key Vault with RBAC authorization, purge protection toggle, soft delete, network ACLs, role assignments, example secret, optional private endpoint.
+- Key Vault with RBAC authorization (rbac_authorization_enabled = true: required in 5.x, enable_rbac_authorization was removed), purge protection toggle, soft delete, network ACLs, role assignments, example secret, optional private endpoint.
 
 terraform/azure/messaging/service-bus/
-- Service Bus namespace (Standard default), queues and topics + subscriptions from variables, authorization rules (least privilege).
+- Service Bus namespace (Standard default, minimum_tls_version "1.2"), queues and topics + subscriptions from variables, authorization rules (least privilege).
 
 terraform/azure/monitoring/log-analytics-monitor/
-- Log Analytics workspace (retention variable), Application Insights (workspace-based), action group (email), metric alerts (VM CPU, App Service 5xx), activity log alert example, diagnostic setting example for a resource ID input.
+- Log Analytics workspace (retention variable), Application Insights (workspace-based), action group (email), metric alerts (VM CPU, App Service 5xx), activity log alert example, diagnostic setting example for a resource ID input (enabled_log / enabled_metric blocks: the metric and retention_policy blocks were removed in 5.0).
 
 terraform/azure/cicd/azure-devops/
 - Use the microsoft/azuredevops provider: project, Git repo (or GitHub service connection), Azure Resource Manager service connection using workload identity federation, variable group, build definition pointing to azure-pipelines.yml.

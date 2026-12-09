@@ -70,7 +70,7 @@ Use the latest stable major version of every provider (checked on the Terraform 
 |---|---|---|
 | Terraform | `>= 1.10` | 1.10 is needed for S3 native state locking (`use_lockfile`). Tested with 1.17.x |
 | `hashicorp/aws` | `~> 6.0` | |
-| `hashicorp/azurerm` | `~> 5.0` | 5.x is the current major. `subscription_id` must be set in the provider block or via `ARM_SUBSCRIPTION_ID` |
+| `hashicorp/azurerm` | `~> 5.0` | 5.x is the current major. `subscription_id` is needed for plan/apply (not validate). Resource Providers are no longer auto-registered (see 2.5). Never use resources/attributes removed in 5.0 (see the azurerm 5.0 upgrade guide) |
 | `hashicorp/azuread` | `~> 3.0` | Entra ID app registrations, federated credentials |
 | `hashicorp/random` | `~> 3.6` | `random_password`, `random_id` |
 | `hashicorp/archive` | `~> 2.6` | Lambda / Function zips |
@@ -160,20 +160,35 @@ locals {
 # every resource:  tags = local.common_tags
 ```
 
-Azure provider block:
+Azure provider block (azurerm 5.x):
 
 ```hcl
 provider "azurerm" {
   features {}
-  subscription_id = var.subscription_id # null => falls back to ARM_SUBSCRIPTION_ID
+
+  # null => ARM_SUBSCRIPTION_ID env var, then the az CLI default subscription.
+  # Required for plan/apply, not for `terraform validate`.
+  subscription_id = var.subscription_id
+
+  # 5.x registers no Resource Providers by default ("none"). Register only what this folder needs.
+  resource_providers_to_register = var.resource_providers_to_register
 }
 
 variable "subscription_id" {
   type        = string
-  description = "Azure subscription ID. Leave null to use the ARM_SUBSCRIPTION_ID environment variable."
+  description = "Azure subscription ID. Leave null to use ARM_SUBSCRIPTION_ID or the az CLI default subscription."
   default     = null
 }
+
+variable "resource_providers_to_register" {
+  type        = list(string)
+  description = "Azure Resource Providers to register on plan/apply. Set to [] if they are already registered or you lack permission."
+  default     = ["Microsoft.Network"] # per folder: exactly the providers it uses, e.g. Microsoft.ContainerService for AKS
+}
 ```
+
+- Every Azure README lists the folder's Resource Providers with the manual alternative: `az provider register --namespace <ns>`.
+- Leave `features { enhanced_validation { ... } }` at its 5.x default (off).
 
 ### 2.6 Naming
 
