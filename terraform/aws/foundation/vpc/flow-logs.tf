@@ -2,6 +2,7 @@
 # VPC Flow Logs -> CloudWatch Logs
 # ---------------------------------------------------------------------------
 resource "aws_cloudwatch_log_group" "flow_logs" {
+  #checkov:skip=CKV_AWS_338:1-year retention is a cost decision; flow_logs_retention_days sets it (14 days by default).
   count = var.enable_flow_logs ? 1 : 0
 
   name              = "/aws/vpc/${local.name_prefix}-vpc/flow-logs"

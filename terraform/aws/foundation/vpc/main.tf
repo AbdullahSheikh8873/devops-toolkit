@@ -1,4 +1,5 @@
 data "aws_availability_zones" "available" {
+  #checkov:skip=CKV_AWS_394:A region-agnostic template cannot allowlist zone names; names come back sorted and only the first az_count are used, so a new AZ does not change the subnets.
   state = "available"
 
   # Skip Local Zones / Wavelength Zones that need opt-in.

@@ -26,6 +26,7 @@ locals {
 # Security groups (rules are separate resources below)
 # ---------------------------------------------------------------------------
 resource "aws_security_group" "alb" {
+  #checkov:skip=CKV2_AWS_5:Created here and attached by other folders (compute, networking, database) through the outputs.
   name        = "${local.name_prefix}-alb-sg"
   description = "Application Load Balancer: HTTP/HTTPS from the internet"
   vpc_id      = var.vpc_id
@@ -37,6 +38,7 @@ resource "aws_security_group" "alb" {
 }
 
 resource "aws_security_group" "app" {
+  #checkov:skip=CKV2_AWS_5:Created here and attached by other folders (compute, networking, database) through the outputs.
   name        = "${local.name_prefix}-app-sg"
   description = "Web/app tier: traffic from the ALB only"
   vpc_id      = var.vpc_id
@@ -48,6 +50,7 @@ resource "aws_security_group" "app" {
 }
 
 resource "aws_security_group" "bastion" {
+  #checkov:skip=CKV2_AWS_5:Created here and attached by other folders (compute, networking, database) through the outputs.
   name        = "${local.name_prefix}-bastion-sg"
   description = "Bastion host: SSH from allowed CIDRs only"
   vpc_id      = var.vpc_id
@@ -59,6 +62,7 @@ resource "aws_security_group" "bastion" {
 }
 
 resource "aws_security_group" "database" {
+  #checkov:skip=CKV2_AWS_5:Created here and attached by other folders (compute, networking, database) through the outputs.
   name        = "${local.name_prefix}-database-sg"
   description = "Database (${var.database_engine}): port ${local.database_port} from the app tier only"
   vpc_id      = var.vpc_id
@@ -70,6 +74,7 @@ resource "aws_security_group" "database" {
 }
 
 resource "aws_security_group" "redis" {
+  #checkov:skip=CKV2_AWS_5:Created here and attached by other folders (compute, networking, database) through the outputs.
   name        = "${local.name_prefix}-redis-sg"
   description = "Redis/Valkey cache: port ${var.redis_port} from the app tier only"
   vpc_id      = var.vpc_id
@@ -81,6 +86,7 @@ resource "aws_security_group" "redis" {
 }
 
 resource "aws_security_group" "efs" {
+  #checkov:skip=CKV2_AWS_5:Created here and attached by other folders (compute, networking, database) through the outputs.
   name        = "${local.name_prefix}-efs-sg"
   description = "EFS mount targets: NFS (2049) from the app tier only"
   vpc_id      = var.vpc_id
@@ -133,6 +139,7 @@ resource "aws_vpc_security_group_ingress_rule" "app_from_alb" {
 }
 
 resource "aws_vpc_security_group_ingress_rule" "app_ssh_from_bastion" {
+  #checkov:skip=CKV_AWS_24:Source is the bastion security group (referenced_security_group_id), not 0.0.0.0/0.
   count = var.allow_ssh_from_bastion ? 1 : 0
 
   security_group_id            = aws_security_group.app.id

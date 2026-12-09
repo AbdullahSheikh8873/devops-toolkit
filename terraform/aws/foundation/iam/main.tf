@@ -28,6 +28,7 @@ locals {
 # Account password policy (one per account)
 # ---------------------------------------------------------------------------
 resource "aws_iam_account_password_policy" "this" {
+  #checkov:skip=CKV_AWS_9:Passwords expire after password_policy.max_password_age (90 days by default); checkov cannot resolve the object variable.
   count = var.manage_password_policy ? 1 : 0
 
   minimum_password_length        = var.password_policy.minimum_password_length
@@ -70,6 +71,7 @@ resource "aws_iam_group_policy_attachment" "enforce_mfa" {
 # ---------------------------------------------------------------------------
 resource "aws_iam_user" "this" {
   #checkov:skip=CKV_AWS_273:IAM users are optional (empty by default) for small accounts and labs; README recommends Identity Center.
+  #checkov:skip=CKV2_AWS_22:Console access for optional users is the purpose of this resource; MFA is enforced through the enforce_mfa group policy.
   for_each = var.users
 
   name          = each.key
