@@ -351,6 +351,7 @@ tflint --config "$(git rev-parse --show-toplevel)/.tflint.hcl"
 |---|---|---|
 | tflint (+ aws, azurerm rulesets) | `.tflint.hcl` | local validation, pre-commit, CI |
 | terraform-docs | `.terraform-docs.yml` | pre-commit (README Inputs/Outputs) |
+| `scripts/tfdocs.py` | — | README Inputs/Outputs when terraform-docs is not installed: `python3 scripts/tfdocs.py <folder>...` |
 | pre-commit | `.pre-commit-config.yaml` | local hooks |
 | Checkov | `.pre-commit-config.yaml` | static security scan |
 | ansible-lint | `.pre-commit-config.yaml`, CI | Ansible (Phase 7) |
