@@ -1,0 +1,40 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+# From foundation/vpc:              terraform output -json private_subnet_ids
+subnet_ids = ["subnet-0123456789abcdef0", "subnet-0123456789abcdef1"]
+# From foundation/security-groups:  terraform output -raw efs_security_group_id
+security_group_ids = ["sg-0123456789abcdef0"]
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+region      = "us-east-1"
+name        = "shared"
+
+# --- File system ------------------------------------------------------------
+performance_mode = "generalPurpose"
+throughput_mode  = "bursting" # elastic | provisioned
+# provisioned_throughput_in_mibps = 10
+# From security/kms: terraform output -raw key_arn
+# kms_key_arn = "arn:aws:kms:us-east-1:111122223333:key/00000000-0000-0000-0000-000000000000"
+
+# --- Lifecycle (null = off) -------------------------------------------------
+transition_to_ia                    = "AFTER_30_DAYS"
+transition_to_primary_storage_class = "AFTER_1_ACCESS"
+# transition_to_archive             = "AFTER_90_DAYS" # needs throughput_mode = "elastic"
+
+enable_backup = false # true in production
+
+# --- Access -----------------------------------------------------------------
+access_points = {
+  app = {
+    path      = "/app"
+    posix_uid = 1000
+    posix_gid = 1000
+  }
+  # logs = { path = "/logs", posix_uid = 1001, posix_gid = 1001, permissions = "0750" }
+}
+allow_root_access = false

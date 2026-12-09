@@ -1,0 +1,31 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+region      = "us-east-1"
+name        = "jobs" # queues: acme-dev-jobs, acme-dev-jobs-dlq
+
+# --- Queue ------------------------------------------------------------------
+fifo_queue                  = false # true = acme-dev-jobs.fifo
+content_based_deduplication = false # FIFO only
+visibility_timeout_seconds  = 30    # >= 6x consumer processing time
+message_retention_seconds   = 345600
+receive_wait_time_seconds   = 20
+
+# --- Dead-letter queue ------------------------------------------------------
+max_receive_count             = 5
+dlq_message_retention_seconds = 1209600
+
+# --- Encryption -------------------------------------------------------------
+# null = SSE-SQS. From security/kms: terraform output -raw key_arn
+# kms_key_arn = "arn:aws:kms:us-east-1:111122223333:key/00000000-0000-0000-0000-000000000000"
+
+# --- Allowed senders --------------------------------------------------------
+# From messaging/sns:         terraform output -raw topic_arn
+sns_topic_arns = []
+# From messaging/eventbridge: terraform output -raw rule_arn
+eventbridge_rule_arns = []

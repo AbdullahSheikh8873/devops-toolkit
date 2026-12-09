@@ -1,0 +1,43 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+region      = "us-east-1"
+name        = "orders" # table: acme-dev-orders
+
+# --- Keys (single-table design: generic pk / sk) ----------------------------
+hash_key       = "pk"
+hash_key_type  = "S"
+range_key      = "sk" # null for a partition-key-only table
+range_key_type = "S"
+
+# GSI example: look up orders by customer, newest first.
+global_secondary_indexes = {
+  gsi1 = {
+    hash_key        = "customer_id"
+    range_key       = "created_at"
+    range_key_type  = "S" # ISO-8601 timestamps sort correctly as strings
+    projection_type = "ALL"
+  }
+  # by_status = {
+  #   hash_key           = "status"
+  #   projection_type    = "INCLUDE"
+  #   non_key_attributes = ["total"]
+  # }
+}
+
+# --- Capacity ---------------------------------------------------------------
+billing_mode = "PAY_PER_REQUEST" # or "PROVISIONED" with read_capacity / write_capacity
+table_class  = "STANDARD"
+
+# --- Data protection and features -------------------------------------------
+point_in_time_recovery_days = 35
+ttl_attribute               = "expires_at" # null = TTL off
+stream_view_type            = null         # e.g. "NEW_AND_OLD_IMAGES" for a Lambda consumer
+deletion_protection         = false        # true in production
+# From security/kms: terraform output -raw key_arn
+# kms_key_arn = "arn:aws:kms:us-east-1:111122223333:key/00000000-0000-0000-0000-000000000000"

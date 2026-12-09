@@ -1,0 +1,31 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+# Either attach to an instance (the volume follows its AZ) ...
+# From compute/ec2: terraform output -raw instance_id
+# instance_id = "i-0123456789abcdef0"
+# ... or create a standalone volume in a given AZ:
+availability_zone = "us-east-1a"
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+region      = "us-east-1"
+name        = "data"
+device_name = "/dev/sdf"
+
+# --- Volume (gp3) -----------------------------------------------------------
+size       = 10
+iops       = 3000 # free baseline
+throughput = 125  # MiB/s, free baseline
+# From security/kms: terraform output -raw key_arn
+# kms_key_arn = "arn:aws:kms:us-east-1:111122223333:key/00000000-0000-0000-0000-000000000000"
+final_snapshot = false # true in production
+
+# --- Snapshots (Data Lifecycle Manager) -------------------------------------
+enable_snapshots        = true
+snapshot_interval_hours = 24
+snapshot_time           = "03:00" # UTC
+snapshot_retain_count   = 7

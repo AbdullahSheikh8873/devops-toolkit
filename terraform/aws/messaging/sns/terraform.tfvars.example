@@ -1,0 +1,37 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+region      = "us-east-1"
+name        = "alerts" # topic: acme-dev-alerts
+
+# --- Encryption -------------------------------------------------------------
+kms_key_id = "alias/aws/sns"
+# For EventBridge / CloudWatch alarm publishers use a customer-managed key whose policy allows them.
+# From security/kms: terraform output -raw key_arn
+# kms_key_id = "arn:aws:kms:us-east-1:111122223333:key/00000000-0000-0000-0000-000000000000"
+# publisher_service_principals = ["events.amazonaws.com", "cloudwatch.amazonaws.com"]
+
+# --- Subscriptions ----------------------------------------------------------
+email_subscriptions = ["oncall@example.com"]
+
+# From messaging/sqs: terraform output -raw queue_arn
+# (and add this topic to sns_topic_arns in messaging/sqs)
+sqs_subscriptions = {
+  # jobs = {
+  #   queue_arn            = "arn:aws:sqs:us-east-1:111122223333:acme-dev-jobs"
+  #   raw_message_delivery = true
+  #   filter_policy        = "{\"type\": [\"order\"]}"
+  # }
+}
+
+# From compute/lambda: terraform output -raw function_arn
+lambda_subscriptions = {
+  # hello = {
+  #   function_arn = "arn:aws:lambda:us-east-1:111122223333:function:acme-dev-hello"
+  # }
+}

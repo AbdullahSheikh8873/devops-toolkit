@@ -1,0 +1,27 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+region      = "us-east-1"
+
+# Created as acme-dev/api, acme-dev/web ...
+repository_names = ["api", "web"]
+
+# --- Image settings ---------------------------------------------------------
+enable_immutable_tags    = true
+immutable_tag_exclusions = [] # e.g. ["latest"] to keep one moving tag
+scan_on_push             = true
+force_delete             = true # false in production
+# From security/kms: terraform output -raw key_arn
+# kms_key_arn = "arn:aws:kms:us-east-1:111122223333:key/00000000-0000-0000-0000-000000000000"
+
+# --- Lifecycle policy -------------------------------------------------------
+max_image_count            = 30
+untagged_image_expiry_days = 7
+
+# --- Cross-account pull (optional) ------------------------------------------
+pull_account_ids = [] # e.g. ["111122223333"]

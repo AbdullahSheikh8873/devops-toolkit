@@ -1,0 +1,35 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+region      = "us-east-1"
+name        = "data" # bucket: acme-dev-data-<suffix>
+# bucket_name = "acme-dev-data-example" # full override, must be globally unique
+
+force_destroy     = true # false in production
+enable_versioning = true
+
+# --- Encryption -------------------------------------------------------------
+sse_algorithm = "AES256" # "aws:kms" for SSE-KMS
+# From security/kms: terraform output -raw key_arn
+# kms_key_arn = "arn:aws:kms:us-east-1:111122223333:key/00000000-0000-0000-0000-000000000000"
+
+# --- Lifecycle (0 turns an action off) --------------------------------------
+lifecycle_rule = {
+  prefix                             = ""
+  transition_to_ia_days              = 30
+  transition_to_glacier_days         = 90
+  glacier_storage_class              = "GLACIER" # GLACIER_IR | GLACIER | DEEP_ARCHIVE
+  expiration_days                    = 0         # never expire current versions
+  noncurrent_version_expiration_days = 90
+  abort_incomplete_multipart_days    = 7
+}
+
+# --- Static website variant (public, HTTP only) -----------------------------
+enable_website = false
+# website_index_document = "index.html"
+# website_error_document = "error.html"
