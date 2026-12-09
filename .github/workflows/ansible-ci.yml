@@ -1,0 +1,68 @@
+# Ansible CI: ansible-lint on the ansible/ project.
+# Lint only: this workflow never connects to any host and never runs a playbook.
+name: Ansible CI
+
+on:
+  pull_request:
+    paths:
+      - "ansible/**"
+      - ".github/workflows/ansible-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "ansible/**"
+      - ".github/workflows/ansible-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ansible-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  ANSIBLE_LINT_VERSION: "26.11.1"
+  PYTHON_VERSION: "3.12"
+
+jobs:
+  ansible-lint:
+    name: ansible-lint
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ansible
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Check for Ansible content
+        id: content
+        run: |
+          if find . -type f \( -name '*.yml' -o -name '*.yaml' \) -not -path './.git/*' | grep -q .; then
+            echo "present=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "present=false" >> "$GITHUB_OUTPUT"
+            echo "No Ansible YAML files yet; skipping lint."
+          fi
+
+      - uses: actions/setup-python@v7
+        if: steps.content.outputs.present == 'true'
+        with:
+          python-version: ${{ env.PYTHON_VERSION }}
+          cache: pip
+          cache-dependency-path: .github/workflows/ansible-ci.yml
+
+      - name: Install ansible-lint
+        if: steps.content.outputs.present == 'true'
+        run: python -m pip install "ansible-lint==${ANSIBLE_LINT_VERSION}"
+
+      - name: Install collections
+        if: steps.content.outputs.present == 'true'
+        run: |
+          if [ -f requirements.yml ]; then
+            ansible-galaxy collection install -r requirements.yml
+          fi
+
+      - name: ansible-lint
+        if: steps.content.outputs.present == 'true'
+        run: ansible-lint --profile production

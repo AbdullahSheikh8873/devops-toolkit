@@ -1,0 +1,54 @@
+# pre-commit hooks for devops-toolkit.
+#   pip install pre-commit && pre-commit install
+#   pre-commit run --all-files
+# Needs on PATH: terraform, tflint, terraform-docs, checkov (installed by its hook), ansible-lint (installed by its hook).
+minimum_pre_commit_version: "3.2.0"
+
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v6.0.0
+    hooks:
+      - id: trailing-whitespace
+        args: [--markdown-linebreak-ext=md]
+      - id: end-of-file-fixer
+      - id: detect-private-key
+
+  - repo: https://github.com/antonbabenko/pre-commit-terraform
+    rev: v1.109.6
+    hooks:
+      - id: terraform_fmt
+      - id: terraform_validate
+        args:
+          - --hook-config=--retry-once-with-cleanup=true
+      - id: terraform_tflint
+        args:
+          - --args=--config=__GIT_WORKING_DIR__/.tflint.hcl
+      - id: terraform_docs
+        args:
+          - --args=--config=__GIT_WORKING_DIR__/.terraform-docs.yml
+          - --hook-config=--path-to-file=README.md
+          - --hook-config=--add-to-existing-file=true
+          - --hook-config=--create-file-if-not-exist=false
+
+  - repo: https://github.com/bridgecrewio/checkov
+    rev: 3.4.14
+    hooks:
+      - id: checkov
+        # Upstream entry scans the whole repo (-d .); limit it to Terraform code.
+        entry: checkov -d terraform
+        args:
+          - --framework=terraform
+          - --quiet
+          - --compact
+          # Folders define their own providers; external modules are not used.
+          - --skip-download
+
+  - repo: https://github.com/ansible/ansible-lint
+    rev: v26.11.1
+    hooks:
+      - id: ansible-lint
+        # Upstream pins python3.14; Ubuntu 24.04 ships 3.12, so use the default python3.
+        language_version: python3
+        files: ^ansible/
+        always_run: false
+        args: [ansible/]

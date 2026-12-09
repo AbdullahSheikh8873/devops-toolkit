@@ -1,0 +1,128 @@
+# Terraform CI: static validation of every Terraform service folder.
+# A service folder is any directory that contains a versions.tf file.
+# For each one: fmt -check, init -backend=false, validate, tflint.
+#
+# This workflow NEVER runs `terraform plan` or `terraform apply`, and it has
+# no cloud credentials. Deploying is always a manual step by the user.
+name: Terraform CI
+
+on:
+  pull_request:
+    paths:
+      - "terraform/**"
+      - ".tflint.hcl"
+      - ".github/workflows/terraform-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "terraform/**"
+      - ".tflint.hcl"
+      - ".github/workflows/terraform-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: terraform-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  TF_VERSION: "1.17.3"
+  TFLINT_VERSION: "v0.66.0"
+  TF_IN_AUTOMATION: "true"
+  TF_INPUT: "0"
+
+jobs:
+  discover:
+    name: Discover Terraform folders
+    runs-on: ubuntu-latest
+    outputs:
+      dirs: ${{ steps.find.outputs.dirs }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Find folders containing versions.tf
+        id: find
+        run: |
+          dirs=$(find terraform -type f -name versions.tf -not -path '*/.terraform/*' -printf '%h\n' \
+            | sort -u | jq -R -s -c 'split("\n") | map(select(length > 0))')
+          echo "dirs=${dirs}" >> "$GITHUB_OUTPUT"
+          echo "Found Terraform folders: ${dirs}"
+
+  validate:
+    name: Validate ${{ matrix.dir }}
+    needs: discover
+    if: needs.discover.outputs.dirs != '[]'
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        dir: ${{ fromJSON(needs.discover.outputs.dirs) }}
+    defaults:
+      run:
+        working-directory: ${{ matrix.dir }}
+    env:
+      TF_PLUGIN_CACHE_DIR: ${{ github.workspace }}/.terraform.d/plugin-cache
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: hashicorp/setup-terraform@v4
+        with:
+          terraform_version: ${{ env.TF_VERSION }}
+          terraform_wrapper: false
+
+      - name: Create provider plugin cache dir
+        working-directory: ${{ github.workspace }}
+        run: mkdir -p "$TF_PLUGIN_CACHE_DIR"
+
+      - name: Cache Terraform providers
+        uses: actions/cache@v6
+        with:
+          path: ${{ github.workspace }}/.terraform.d/plugin-cache
+          key: terraform-providers-${{ runner.os }}-${{ hashFiles(format('{0}/versions.tf', matrix.dir)) }}
+          restore-keys: terraform-providers-${{ runner.os }}-
+
+      - name: terraform fmt -check
+        run: terraform fmt -check -recursive -diff
+
+      - name: terraform init -backend=false
+        run: terraform init -backend=false -input=false
+
+      - name: terraform validate
+        run: terraform validate -no-color
+
+      - uses: terraform-linters/setup-tflint@v6
+        with:
+          tflint_version: ${{ env.TFLINT_VERSION }}
+
+      - name: Cache TFLint plugins
+        uses: actions/cache@v6
+        with:
+          path: ~/.tflint.d/plugins
+          key: tflint-${{ runner.os }}-${{ hashFiles('.tflint.hcl') }}
+
+      - name: tflint --init
+        run: tflint --init --config "$GITHUB_WORKSPACE/.tflint.hcl"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+
+      - name: tflint
+        run: tflint --config "$GITHUB_WORKSPACE/.tflint.hcl" --format compact
+
+  # Single stable check name for branch protection, whatever the matrix contains.
+  terraform-ci-result:
+    name: Terraform CI result
+    needs: [discover, validate]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check results
+        run: |
+          echo "discover: ${{ needs.discover.result }}"
+          echo "validate: ${{ needs.validate.result }}"
+          if [ "${{ needs.discover.result }}" != "success" ]; then exit 1; fi
+          case "${{ needs.validate.result }}" in
+            success|skipped) echo "Terraform CI passed." ;;
+            *) echo "Terraform CI failed."; exit 1 ;;
+          esac

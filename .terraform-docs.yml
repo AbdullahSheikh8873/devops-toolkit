@@ -1,0 +1,32 @@
+# terraform-docs config used by the pre-commit `terraform_docs` hook.
+# Generates only the Inputs and Outputs tables of each service README
+# (README template in CONVENTIONS.md, sections 4 and 5), between
+# <!-- BEGIN_TF_DOCS --> and <!-- END_TF_DOCS -->.
+formatter: markdown table
+
+sections:
+  show:
+    - inputs
+    - outputs
+
+output:
+  file: README.md
+  mode: inject
+  template: |-
+    <!-- BEGIN_TF_DOCS -->
+    {{ .Content }}
+    <!-- END_TF_DOCS -->
+
+sort:
+  enabled: true
+  by: required
+
+settings:
+  anchor: false
+  default: true
+  escape: true
+  html: false
+  indent: 2
+  required: true
+  sensitive: true
+  type: true
