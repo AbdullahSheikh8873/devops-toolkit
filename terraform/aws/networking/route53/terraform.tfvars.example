@@ -1,0 +1,56 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project     = "acme"
+owner       = "platform-team"
+domain_name = "dev.example.com"
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+region      = "us-east-1"
+
+# true  = create the zone (then set name_servers at your registrar / parent zone)
+# false = use the existing public zone named domain_name
+create_zone   = true
+force_destroy = false
+
+# --- Alias records ----------------------------------------------------------
+alias_records = {
+  # From networking/alb: terraform output -raw alb_dns_name / alb_zone_id
+  apex = {
+    name     = ""
+    dns_name = "acme-dev-alb-1234567890.us-east-1.elb.amazonaws.com"
+    zone_id  = "Z35SXDOTRQ7X7K"
+  }
+  # From networking/cloudfront: terraform output -raw distribution_domain_name
+  # CloudFront's alias zone ID is always Z2FDTNDATAQYW2.
+  # cdn = {
+  #   name                   = "cdn"
+  #   dns_name               = "d111111abcdef8.cloudfront.net"
+  #   zone_id                = "Z2FDTNDATAQYW2"
+  #   evaluate_target_health = false
+  # }
+}
+
+# --- Standard records -------------------------------------------------------
+records = {
+  www = {
+    name    = "www"
+    type    = "CNAME"
+    records = ["dev.example.com"]
+  }
+  spf = {
+    name    = ""
+    type    = "TXT"
+    records = ["v=spf1 -all"] # this domain sends no mail
+  }
+}
+
+# --- Health checks (~$0.50-0.75/month each) --------------------------------
+health_checks = {
+  # site = {
+  #   fqdn          = "dev.example.com"
+  #   type          = "HTTPS"
+  #   resource_path = "/healthz"
+  # }
+}

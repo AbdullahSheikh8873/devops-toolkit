@@ -1,0 +1,20 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+domain_name               = "dev.example.com"
+subject_alternative_names = ["*.dev.example.com"]
+
+# From networking/route53: terraform output -raw zone_id
+zone_id = "Z0123456789ABCDEFGHIJ"
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+# Same region as the ALB / API Gateway that uses the certificate.
+# CloudFront certificates MUST be in us-east-1.
+region = "us-east-1"
+
+key_algorithm       = "RSA_2048"
+wait_for_validation = true

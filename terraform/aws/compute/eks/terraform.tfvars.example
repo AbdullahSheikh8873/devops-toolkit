@@ -1,0 +1,52 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+# COST WARNING: the control plane alone is ~$73/month. Destroy when you are done.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+# From foundation/vpc: terraform output -json private_subnet_ids  (needs a NAT Gateway)
+subnet_ids = ["subnet-0123456789abcdef0", "subnet-0123456789abcdef1"]
+
+# Your public IP: curl -s https://checkip.amazonaws.com
+endpoint_public_access_cidrs = ["203.0.113.10/32"]
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+region      = "us-east-1"
+
+# --- Cluster ----------------------------------------------------------------
+kubernetes_version     = "1.35" # aws eks describe-cluster-versions
+support_type           = "STANDARD" # EXTENDED costs 6x for the control plane
+endpoint_public_access = true
+cluster_log_types      = ["audit", "authenticator"]
+log_retention_days     = 14
+deletion_protection    = false
+enable_irsa            = true
+
+# --- Access -----------------------------------------------------------------
+bootstrap_cluster_creator_admin_permissions = true
+# access_entries = {
+#   platform-admins = {
+#     principal_arn = "arn:aws:iam::111122223333:role/PlatformAdmins"
+#   }
+#   dev-team = {
+#     principal_arn = "arn:aws:iam::111122223333:role/Developers"
+#     policy        = "AmazonEKSEditPolicy"
+#     namespaces    = ["dev"]
+#   }
+# }
+
+# --- Nodes ------------------------------------------------------------------
+node_instance_types = ["t3.medium"]
+node_capacity_type  = "ON_DEMAND" # "SPOT" with several types, e.g. ["t3.medium", "t3a.medium"]
+node_ami_type       = "AL2023_x86_64_STANDARD"
+node_min_size       = 1
+node_desired_size   = 1
+node_max_size       = 3
+node_disk_size      = 20
+
+# --- Add-ons (default: EKS default version for the Kubernetes version) -------
+# addon_versions = {
+#   coredns = "v1.12.4-eksbuild.1"
+# }

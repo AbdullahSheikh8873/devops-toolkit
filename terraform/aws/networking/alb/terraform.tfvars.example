@@ -1,0 +1,54 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+# From foundation/vpc:              terraform output -raw vpc_id / -json public_subnet_ids
+vpc_id     = "vpc-0123456789abcdef0"
+subnet_ids = ["subnet-0123456789abcdef0", "subnet-0123456789abcdef1"]
+# From foundation/security-groups:  terraform output -raw alb_security_group_id
+security_group_ids = ["sg-0123456789abcdef0"]
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+region      = "us-east-1"
+internal    = false
+
+# --- HTTPS (optional) -------------------------------------------------------
+# From networking/acm: terraform output -raw certificate_arn
+# certificate_arn = "arn:aws:acm:us-east-1:111122223333:certificate/00000000-0000-0000-0000-000000000000"
+ssl_policy = "ELBSecurityPolicy-TLS13-1-2-Res-2021-06"
+
+# --- Target group -----------------------------------------------------------
+target_type          = "instance" # "ip" for ECS Fargate
+target_port          = 80
+target_protocol      = "HTTP"
+deregistration_delay = 60
+
+health_check = {
+  path    = "/"
+  matcher = "200-399"
+}
+
+# --- Listener rules example -------------------------------------------------
+listener_rules = {
+  healthz = {
+    priority      = 10
+    path_patterns = ["/healthz"]
+    fixed_response = {
+      status_code  = 200
+      message_body = "ok"
+    }
+  }
+  # api = {
+  #   priority      = 20
+  #   path_patterns = ["/api/*"] # forwards to the target group
+  # }
+}
+
+# --- Access logs ------------------------------------------------------------
+enable_access_logs         = false
+access_logs_retention_days = 30
+
+enable_deletion_protection = false

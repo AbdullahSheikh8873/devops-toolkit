@@ -1,0 +1,42 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+region      = "us-east-1"
+
+# --- Function ---------------------------------------------------------------
+name         = "hello"
+# source_dir = "../../../../my-app/lambda" # default: ./src (sample handler)
+handler      = "handler.lambda_handler"
+runtime      = "python3.12"
+architecture = "arm64" # ~20% cheaper than x86_64
+memory_size  = 128
+timeout      = 10
+
+environment_variables = {
+  GREETING  = "Hello from Lambda"
+  LOG_LEVEL = "INFO"
+}
+
+reserved_concurrent_executions = -1 # e.g. 10 to cap cost/blast radius
+tracing_mode                   = "PassThrough" # "Active" for X-Ray
+# dead_letter_target_arn       = "arn:aws:sqs:us-east-1:111122223333:acme-dev-dlq"
+# additional_policy_arns       = ["arn:aws:iam::111122223333:policy/acme-dev-app"]
+
+log_retention_days = 14
+
+# --- VPC (optional: only to reach private resources such as RDS) -----------
+# From foundation/vpc and foundation/security-groups:
+# subnet_ids         = ["subnet-0123456789abcdef0", "subnet-0123456789abcdef1"]
+# security_group_ids = ["sg-0123456789abcdef0"]
+
+# --- Function URL (optional) -----------------------------------------------
+enable_function_url    = false
+function_url_auth_type = "AWS_IAM" # "NONE" = public
+# function_url_cors = {
+#   allow_origins = ["https://app.example.com"]
+# }

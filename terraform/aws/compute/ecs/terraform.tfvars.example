@@ -1,0 +1,57 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+# From foundation/vpc:              terraform output -json private_subnet_ids
+subnet_ids = ["subnet-0123456789abcdef0", "subnet-0123456789abcdef1"]
+# From foundation/security-groups:  terraform output -raw app_security_group_id
+security_group_ids = ["sg-0123456789abcdef0"]
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+region      = "us-east-1"
+
+# Private subnets need a NAT Gateway to pull the image. Lab without NAT:
+# use public_subnet_ids above and set this to true.
+assign_public_ip = false
+
+# --- Cluster ----------------------------------------------------------------
+name                      = "web"
+enable_container_insights = false
+
+# All On-Demand (default). Mostly Spot instead:
+# capacity_provider_strategy = [
+#   { capacity_provider = "FARGATE", weight = 1, base = 1 },
+#   { capacity_provider = "FARGATE_SPOT", weight = 3 },
+# ]
+
+# --- Task -------------------------------------------------------------------
+container_image = "public.ecr.aws/nginx/nginx:stable-alpine"
+# container_image = "111122223333.dkr.ecr.us-east-1.amazonaws.com/acme-web:1.0.0"
+container_port   = 80
+task_cpu         = 256
+task_memory      = 512
+cpu_architecture = "X86_64" # "ARM64" is ~20% cheaper
+
+container_environment = {
+  APP_ENV = "dev"
+}
+# container_secrets = {
+#   DB_PASSWORD = "arn:aws:secretsmanager:us-east-1:111122223333:secret:acme-dev-db-AbCdEf"
+# }
+
+log_retention_days = 14
+
+# --- Service ----------------------------------------------------------------
+desired_count = 1
+# From networking/alb (target_type = "ip"): terraform output -raw target_group_arn
+# target_group_arn = "arn:aws:elasticloadbalancing:us-east-1:111122223333:targetgroup/acme-dev-tg/0123456789abcdef"
+enable_execute_command = false
+
+# --- Auto scaling -----------------------------------------------------------
+enable_autoscaling       = true
+autoscaling_min_capacity = 1
+autoscaling_max_capacity = 3
+autoscaling_cpu_target   = 60

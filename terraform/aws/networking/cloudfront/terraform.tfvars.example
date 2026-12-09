@@ -1,0 +1,35 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+region      = "us-east-1" # region of the origin bucket
+
+# --- Origin bucket ----------------------------------------------------------
+# bucket_name                     = "acme-dev-site-example" # default: <project>-<env>-site-<random>
+force_destroy                      = true # false in production
+upload_sample_index                = true
+noncurrent_version_expiration_days = 30
+
+# --- Distribution -----------------------------------------------------------
+price_class         = "PriceClass_100" # cheapest: North America + Europe
+default_root_object = "index.html"
+spa_mode            = false # true for React/Vue/Angular client-side routing
+
+# --- Custom domain (optional) -----------------------------------------------
+# Certificate from networking/acm applied with region = "us-east-1".
+# aliases             = ["www.example.com"]
+# acm_certificate_arn = "arn:aws:acm:us-east-1:111122223333:certificate/00000000-0000-0000-0000-000000000000"
+minimum_protocol_version = "TLSv1.2_2021"
+hsts_preload             = false # only for domains that stay HTTPS-only for good
+
+# --- Protection (optional) --------------------------------------------------
+# web_acl_arn = "arn:aws:wafv2:us-east-1:111122223333:global/webacl/acme-dev-cf/00000000-0000-0000-0000-000000000000"
+geo_restriction = {
+  type = "none"
+  # type      = "whitelist"
+  # locations = ["US", "CA", "GB", "DE"]
+}

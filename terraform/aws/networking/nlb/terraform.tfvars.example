@@ -1,0 +1,39 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+# From foundation/vpc: terraform output -raw vpc_id / -json public_subnet_ids
+vpc_id     = "vpc-0123456789abcdef0"
+subnet_ids = ["subnet-0123456789abcdef0", "subnet-0123456789abcdef1"]
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+region      = "us-east-1"
+internal    = false
+
+# Security groups can only be set at creation (recommended). For example
+# a group allowing listener_port from your clients:
+# security_group_ids = ["sg-0123456789abcdef0"]
+
+enable_cross_zone_load_balancing = false # true = even spread, inter-AZ data charges
+enable_deletion_protection       = false
+
+# --- Listener ---------------------------------------------------------------
+listener_port     = 80
+listener_protocol = "TCP" # "TLS" needs certificate_arn
+# certificate_arn = "arn:aws:acm:us-east-1:111122223333:certificate/00000000-0000-0000-0000-000000000000"
+
+# --- Target group -----------------------------------------------------------
+target_type          = "instance" # "ip" for ECS, "alb" for an ALB behind the NLB
+target_port          = 80
+target_protocol      = "TCP"
+deregistration_delay = 60
+preserve_client_ip   = true
+
+health_check = {
+  protocol = "TCP"
+  # protocol = "HTTP"
+  # path     = "/"
+}

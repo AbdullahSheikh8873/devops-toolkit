@@ -1,0 +1,33 @@
+#!/bin/bash
+# Demo user data: installs nginx and serves a page showing which instance answered.
+# Works on Ubuntu (apt) and Amazon Linux 2023 (dnf).
+set -euxo pipefail
+
+. /etc/os-release
+if [ "$ID" = "ubuntu" ]; then
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update -y
+  apt-get install -y nginx
+  WEB_ROOT=/var/www/html
+else
+  dnf install -y nginx
+  WEB_ROOT=/usr/share/nginx/html
+fi
+
+# IMDSv2: every metadata call needs a session token.
+TOKEN=$(curl -sS -X PUT http://169.254.169.254/latest/api/token -H "X-aws-ec2-metadata-token-ttl-seconds: 300")
+INSTANCE_ID=$(curl -sS -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/instance-id)
+AZ=$(curl -sS -H "X-aws-ec2-metadata-token: $TOKEN" http://169.254.169.254/latest/meta-data/placement/availability-zone)
+
+cat > "$WEB_ROOT/index.html" <<HTML
+<!DOCTYPE html>
+<html>
+  <head><title>${name}</title></head>
+  <body>
+    <h1>${name}</h1>
+    <p>Served by $INSTANCE_ID in $AZ ($PRETTY_NAME).</p>
+  </body>
+</html>
+HTML
+
+systemctl enable --now nginx

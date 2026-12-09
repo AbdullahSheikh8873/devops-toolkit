@@ -1,0 +1,43 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+# From compute/lambda: terraform output -raw function_arn
+lambda_function_arn = "arn:aws:lambda:us-east-1:111122223333:function:acme-dev-hello"
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+region      = "us-east-1" # same region as the function
+
+# --- API --------------------------------------------------------------------
+name   = "api"
+routes = ["$default"]
+# routes = ["GET /", "GET /items", "ANY /items/{proxy+}"]
+payload_format_version = "2.0"
+
+# --- Authorization ----------------------------------------------------------
+authorization_type = "NONE" # "AWS_IAM" or "JWT" in production
+# authorization_type = "JWT"
+# jwt_authorizer = {
+#   issuer   = "https://cognito-idp.us-east-1.amazonaws.com/us-east-1_EXAMPLE"
+#   audience = ["1example23456789"]
+# }
+
+# --- CORS (browser clients on another origin) -------------------------------
+# cors = {
+#   allow_origins = ["https://app.example.com"]
+# }
+
+# --- Throttling -------------------------------------------------------------
+throttling_rate_limit  = 50
+throttling_burst_limit = 100
+
+log_retention_days = 14
+
+# --- Custom domain (optional) -----------------------------------------------
+# custom_domain_name           = "api.dev.example.com"
+# certificate_arn              = "arn:aws:acm:us-east-1:111122223333:certificate/00000000-0000-0000-0000-000000000000" # networking/acm
+# zone_id                      = "Z0123456789ABCDEFGHIJ" # networking/route53
+# disable_execute_api_endpoint = true
