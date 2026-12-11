@@ -2,12 +2,12 @@
 
 An Azure Kubernetes Service cluster with secure, current defaults: Azure CNI Overlay powered by Cilium, Entra ID authentication with Azure RBAC for Kubernetes (no local accounts), workload identity + OIDC issuer, automatic patch and node-image upgrades, optional Container Insights and ACR pull.
 
-> **Cost warning:** even the smallest setup bills **≈ $57/month** while it runs (one B2s node, its disk and the Standard load balancer), and **≈ $130/month** with the Standard tier SLA. Destroy the cluster when you finish practising.
+> **Cost warning:** even the smallest setup bills **≈ $55/month** while it runs (one B2als_v2 node, its disk and the Standard load balancer), and **≈ $130/month** with the Standard tier SLA. Destroy the cluster when you finish practising.
 
 ## What this creates
 
 - **AKS cluster** `aks-<project>-<env>`, latest GA Kubernetes version in the region unless you pin `kubernetes_version`, **Free** tier by default.
-  - **system node pool** `system`: 1 × `Standard_B2s`, Azure Linux, 32 GiB managed OS disk, max 110 pods (optional autoscaling and zones)
+  - **system node pool** `system`: 1 × `Standard_B2als_v2` (2 vCPU, 4 GiB), Azure Linux, 32 GiB managed OS disk, max 110 pods (optional autoscaling and zones)
   - **network**: Azure CNI **Overlay** (`network_plugin_mode = "overlay"`), Cilium data plane and network policy, pod CIDR `192.168.0.0/16`, service CIDR `172.16.0.0/16`, nodes in `vnet_subnet_id`
   - **identity**: user-assigned control-plane identity `id-<project>-<env>-aks` with **Network Contributor** on the subnet (granted before the cluster is created); AKS creates the kubelet identity
   - **Entra ID + Azure RBAC for Kubernetes**, `local_account_disabled = true`; the identity running Terraform (and `cluster_admin_principal_ids`) gets **Azure Kubernetes Service RBAC Cluster Admin**
@@ -24,7 +24,7 @@ An Azure Kubernetes Service cluster with secure, current defaults: Azure CNI Ove
 flowchart LR
   dev((kubectl<br/>Entra ID)) -->|Azure RBAC| api[AKS API server<br/>Free tier]
   subgraph snet[snet-aks]
-    sys[system pool<br/>B2s, Azure Linux]
+    sys[system pool<br/>B2als_v2, Azure Linux]
     usr[user pool<br/>optional]
   end
   api --> sys
@@ -88,9 +88,9 @@ flowchart LR
 | `service_cidr` | Kubernetes service CIDR (must not overlap the VNet or pod_cidr). | `string` | `"172.16.0.0/16"` | no |
 | `sku_tier` | Control plane tier: Free (no SLA), Standard (99.9-99.95 % SLA, ~$73/month) or Premium (LTS). | `string` | `"Free"` | no |
 | `subscription_id` | Azure subscription ID. Leave null to use ARM_SUBSCRIPTION_ID or the az CLI default subscription. | `string` | `null` | no |
-| `system_node_pool` | System node pool. Standard_B2s (2 vCPU, 4 GiB) is the smallest size AKS accepts for system pools. Use 3 nodes across zones for production. | `object({ vm_size = optional(string, "Standard_B2s") node_count = optional(number, 1) auto_scaling_enabled = optional(bool, false) min_count = optional(number, 1) max_count = optional(number, 3) os_disk_size_gb = optional(number, 32) max_pods = optional(number, 110) zones = optional(list(string), []) })` | `{}` | no |
+| `system_node_pool` | System node pool. Standard_B2als_v2 (2 vCPU, 4 GiB, B-series v2) is the cheapest size that meets the AKS system pool minimum (2 vCPU, 4 GiB). Use 3 nodes across zones for production. | `object({ vm_size = optional(string, "Standard_B2als_v2") node_count = optional(number, 1) auto_scaling_enabled = optional(bool, false) min_count = optional(number, 1) max_count = optional(number, 3) os_disk_size_gb = optional(number, 32) max_pods = optional(number, 110) zones = optional(list(string), []) })` | `{}` | no |
 | `tags` | Extra tags merged into the default tags. | `map(string)` | `{}` | no |
-| `user_node_pool` | User node pool settings (used when enable_user_node_pool = true). spot = true uses Spot VMs (up to ~90 % cheaper, can be evicted). | `object({ name = optional(string, "user") vm_size = optional(string, "Standard_B2s") node_count = optional(number, 1) auto_scaling_enabled = optional(bool, true) min_count = optional(number, 1) max_count = optional(number, 3) os_disk_size_gb = optional(number, 32) max_pods = optional(number, 110) zones = optional(list(string), []) spot = optional(bool, false) node_labels = optional(map(string), {}) node_taints = optional(list(string), []) })` | `{}` | no |
+| `user_node_pool` | User node pool settings (used when enable_user_node_pool = true). spot = true uses Spot VMs (up to ~90 % cheaper, can be evicted). | `object({ name = optional(string, "user") vm_size = optional(string, "Standard_B2als_v2") node_count = optional(number, 1) auto_scaling_enabled = optional(bool, true) min_count = optional(number, 1) max_count = optional(number, 3) os_disk_size_gb = optional(number, 32) max_pods = optional(number, 110) zones = optional(list(string), []) spot = optional(bool, false) node_labels = optional(map(string), {}) node_taints = optional(list(string), []) })` | `{}` | no |
 | `workload_identity_enabled` | Microsoft Entra Workload ID: pods get Entra tokens through federated credentials (see foundation/rbac-identity). | `bool` | `true` | no |
 
 ## Outputs
@@ -143,13 +143,13 @@ Workload identity for a pod: create a federated credential on a managed identity
 | Item | Default | Approx. USD / month |
 |---|---|---|
 | Control plane, Free tier | on | $0 |
-| 1 × `Standard_B2s` node (730 h) | on | $30.37 |
+| 1 × `Standard_B2als_v2` node (730 h) | on | ≈ $27.45 |
 | Node OS disk (Premium SSD P4, 32 GiB) | on | $5.28 |
 | Standard load balancer (outbound rule) + public IP | on | ≈ $18.25 + $3.65 |
 | Standard tier (uptime SLA) | off | $73.00 |
 | Container Insights ingestion | off | ≈ $2.30 / GB |
-| User node pool (per B2s node; Spot ≈ 70–90 % less) | off | $30.37 + disk |
-| **Total (defaults)** | | **≈ $57.55** |
+| User node pool (per B2als_v2 node; Spot ≈ 70–90 % less) | off | ≈ $27.45 + disk |
+| **Total (defaults)** | | **≈ $54.63** |
 
 Prices are estimates for eastus. Check the [Azure Pricing Calculator](https://azure.microsoft.com/pricing/calculator/) for your usage. Stop a practice cluster without deleting it: `az aks stop -g <rg> -n <name>` (the load balancer and disks are still billed).
 
@@ -180,5 +180,5 @@ terraform destroy
 | `LinkedAuthorizationFailed ... subnets/join/action` | Control-plane identity lacks subnet rights (propagation) | Re-run apply after a minute (the role is created first) |
 | `kubectl`: `Forbidden ... User "..." cannot list resource` | No Azure RBAC Kubernetes role for your identity | Keep `grant_deployer_cluster_admin = true` or add yourself to `cluster_admin_principal_ids`; wait 1–2 min |
 | `kubelogin is not installed` | Missing kubelogin | `az aks install-cli` |
-| `OperationNotAllowed ... quota` | Regional vCPU quota | Request quota for the VM family |
-| tflint notice `retired or announced-for-retirement Virtual Machine Size` | B-series v1 (B2s) retirement announced | Use a v2 size such as `Standard_B2s_v2` or `Standard_D2s_v5` |
+| `OperationNotAllowed ... quota` / `Standard BasV2 Family vCPUs` | Regional or family vCPU quota | Request quota for the VM family (BasV2 for the default size) |
+| `InvalidParameter` on the system pool VM size | System pools need at least 2 vCPU and 4 GiB (e.g. B2ats_v2 has only 1 GiB) | Keep `Standard_B2als_v2` or larger |

@@ -217,7 +217,7 @@ variable "resource_providers_to_register" {
 
 ### 2.7 Cost safety
 
-- Defaults are always the **cheapest option that works**: `t3.micro` / `t4g.micro`, `Standard_B1s`, Basic / serverless tiers, single AZ where possible, minimal retention.
+- Defaults are always the **cheapest option that works**: `t3.micro` / `t4g.micro`, `Standard_B2ats_v2` (`Standard_B2als_v2` where 4 GiB is the minimum, e.g. AKS system pools; B-series v1 sizes such as B1s/B2s are being retired, so do not use them), Basic / serverless tiers, single AZ where possible, minimal retention.
 - Expensive features sit behind `enable_*` booleans that **default to `false`**: NAT Gateway, Multi-AZ, interface VPC endpoints, WAF, Container Insights, Performance Insights, geo-replication, premium SKUs, etc.
 - `deletion_protection`, `prevent_destroy`-style safety and `skip_final_snapshot` are **variables**. Defaults favour easy cleanup for practice; the README tells production users which ones to flip.
 - Every README has an estimated monthly cost section (section 3).

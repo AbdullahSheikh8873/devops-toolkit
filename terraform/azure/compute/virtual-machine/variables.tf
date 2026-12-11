@@ -120,8 +120,8 @@ variable "vm_name" {
 
 variable "vm_size" {
   type        = string
-  description = "VM size. Standard_B1s (1 vCPU, 1 GiB) is the cheapest general-purpose size."
-  default     = "Standard_B1s"
+  description = "VM size. Standard_B2ats_v2 (2 vCPU, 1 GiB, B-series v2) is the cheapest general-purpose size and replaces the retiring Standard_B1s."
+  default     = "Standard_B2ats_v2"
 }
 
 variable "zone" {
@@ -208,7 +208,7 @@ variable "disk_encryption_set_id" {
 
 variable "trusted_launch_enabled" {
   type        = bool
-  description = "Secure Boot + vTPM (Trusted Launch). Needs a Gen2 image and a size that supports it (B1s and the default Ubuntu image do)."
+  description = "Secure Boot + vTPM (Trusted Launch). Needs a Gen2 image and a size that supports it (B2ats_v2 and the default Ubuntu image do)."
   default     = true
 }
 

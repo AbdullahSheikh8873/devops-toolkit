@@ -149,7 +149,7 @@ variable "node_provisioning_mode" {
 # ---------------------------------------------------------------------------
 variable "system_node_pool" {
   type = object({
-    vm_size              = optional(string, "Standard_B2s")
+    vm_size              = optional(string, "Standard_B2als_v2")
     node_count           = optional(number, 1)
     auto_scaling_enabled = optional(bool, false)
     min_count            = optional(number, 1)
@@ -158,7 +158,7 @@ variable "system_node_pool" {
     max_pods             = optional(number, 110)
     zones                = optional(list(string), [])
   })
-  description = "System node pool. Standard_B2s (2 vCPU, 4 GiB) is the smallest size AKS accepts for system pools. Use 3 nodes across zones for production."
+  description = "System node pool. Standard_B2als_v2 (2 vCPU, 4 GiB, B-series v2) is the cheapest size that meets the AKS system pool minimum (2 vCPU, 4 GiB). Use 3 nodes across zones for production."
   default     = {}
 
   validation {
@@ -181,7 +181,7 @@ variable "enable_user_node_pool" {
 variable "user_node_pool" {
   type = object({
     name                 = optional(string, "user")
-    vm_size              = optional(string, "Standard_B2s")
+    vm_size              = optional(string, "Standard_B2als_v2")
     node_count           = optional(number, 1)
     auto_scaling_enabled = optional(bool, true)
     min_count            = optional(number, 1)

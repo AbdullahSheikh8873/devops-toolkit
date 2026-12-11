@@ -4,7 +4,7 @@ A single Ubuntu 24.04 LTS VM with secure defaults: SSH key login only, Trusted L
 
 ## What this creates
 
-- **Linux VM** `vm-<project>-<env>-<vm_name>` (`Standard_B1s` default) from Canonical **Ubuntu Server 24.04 LTS** (Gen2, `ubuntu-24_04-lts` / `server`, latest).
+- **Linux VM** `vm-<project>-<env>-<vm_name>` (`Standard_B2ats_v2` default: 2 vCPU, 1 GiB, B-series v2) from Canonical **Ubuntu Server 24.04 LTS** (Gen2, `ubuntu-24_04-lts` / `server`, latest).
   - `disable_password_authentication = true`, one SSH key (`admin_ssh_public_key`)
   - **Trusted Launch** (Secure Boot + vTPM)
   - OS disk: `Standard_LRS` 30 GiB, always encrypted at rest (platform-managed keys, or `disk_encryption_set_id` for customer-managed keys); optional **encryption at host**
@@ -19,7 +19,7 @@ A single Ubuntu 24.04 LTS VM with secure defaults: SSH key login only, Trusted L
 
 ```mermaid
 flowchart LR
-  you((You)) -->|SSH key, via Bastion or public IP| vm[vm-acme-dev-web01<br/>Ubuntu 24.04, B1s]
+  you((You)) -->|SSH key, via Bastion or public IP| vm[vm-acme-dev-web01<br/>Ubuntu 24.04, B2ats_v2]
   vm --- nic[NIC] --- snet[snet-app<br/>+ NSG]
   pip[Public IP<br/>optional] -.-> nic
   vm --- disk[(OS disk<br/>encrypted)]
@@ -70,10 +70,10 @@ flowchart LR
 | `source_image` | Marketplace image. Default: Canonical Ubuntu Server 24.04 LTS (Gen2). List others with: az vm image list --publisher Canonical --all -o table | `object({ publisher = string offer = string sku = string version = string })` | `{ publisher = "Canonical" offer = "ubuntu-24_04-lts" sku = "server" version = "latest" }` | no |
 | `subscription_id` | Azure subscription ID. Leave null to use ARM_SUBSCRIPTION_ID or the az CLI default subscription. | `string` | `null` | no |
 | `tags` | Extra tags merged into the default tags. | `map(string)` | `{}` | no |
-| `trusted_launch_enabled` | Secure Boot + vTPM (Trusted Launch). Needs a Gen2 image and a size that supports it (B1s and the default Ubuntu image do). | `bool` | `true` | no |
+| `trusted_launch_enabled` | Secure Boot + vTPM (Trusted Launch). Needs a Gen2 image and a size that supports it (B2ats_v2 and the default Ubuntu image do). | `bool` | `true` | no |
 | `user_assigned_identity_ids` | User-assigned managed identities to attach in addition to the system-assigned one (e.g. from foundation/rbac-identity: terraform output -raw identity_id). | `list(string)` | `[]` | no |
 | `vm_name` | Role of the VM, used in its name: vm-&lt;project&gt;-&lt;environment&gt;-&lt;vm_name&gt;. | `string` | `"web01"` | no |
-| `vm_size` | VM size. Standard_B1s (1 vCPU, 1 GiB) is the cheapest general-purpose size. | `string` | `"Standard_B1s"` | no |
+| `vm_size` | VM size. Standard_B2ats_v2 (2 vCPU, 1 GiB, B-series v2) is the cheapest general-purpose size and replaces the retiring Standard_B1s. | `string` | `"Standard_B2ats_v2"` | no |
 | `zone` | Availability zone ("1", "2" or "3"). Null = no zone. | `string` | `null` | no |
 
 ## Outputs
@@ -123,12 +123,12 @@ curl -s http://$(terraform output -raw public_ip) # from your laptop, if public 
 
 | Item | Default | Approx. USD / month |
 |---|---|---|
-| `Standard_B1s` Linux, pay-as-you-go (730 h) | on | $7.59 (750 h/month free for 12 months on new accounts) |
+| `Standard_B2ats_v2` Linux, pay-as-you-go (730 h) | on | ≈ $6.86 (750 h/month free for 12 months on new accounts) |
 | OS disk Standard HDD S4 (32 GiB) | on | $1.54 |
 | Static Standard public IP | off | $3.65 |
 | `StandardSSD_LRS` E4 instead of HDD | — | $2.40 |
-| `Standard_B2ats_v2` instead of B1s (2 vCPU, 1 GiB, B-series v2) | — | ≈ $6.90 |
-| **Total (defaults)** | | **≈ $9.15** |
+| `Standard_B2als_v2` (2 vCPU, 4 GiB) if 1 GiB is too little | — | ≈ $27.45 |
+| **Total (defaults)** | | **≈ $8.40** |
 
 Stop the VM with `az vm deallocate` to stop compute charges (the disk is still billed). Prices are estimates for eastus. Check the [Azure Pricing Calculator](https://azure.microsoft.com/pricing/calculator/) for your usage.
 
@@ -152,8 +152,9 @@ terraform destroy
 
 | Error | Cause | Fix |
 |---|---|---|
-| tflint notice `retired or announced-for-retirement Virtual Machine Size` | Azure announced the B-series v1 (incl. B1s) retirement | Set `vm_size = "Standard_B2ats_v2"` (cheaper, same 1 GiB RAM) before the retirement date |
-| `SkuNotAvailable` / `The requested size ... is not available` | Size not offered in the region or zone | `az vm list-skus -l eastus --size Standard_B -o table`, pick another size, zone or region |
+| tflint notice `retired or announced-for-retirement Virtual Machine Size` | `vm_size` set to a B-series v1 size (B1s, B2s, ...), which Azure is retiring | Use a B-series v2 size such as `Standard_B2ats_v2` (the default) or `Standard_B2als_v2` |
+| `SkuNotAvailable` / `The requested size ... is not available` | Size not offered in the region or zone | `az vm list-skus -l eastus --size Standard_B2 -o table`, pick another size, zone or region |
+| `OperationNotAllowed ... Standard BasV2 Family vCPUs` | Family vCPU quota is 0 or too low (common on new and trial subscriptions) | Request quota for the BasV2 family in the portal (Subscriptions → Usage + quotas), or use another region |
 | `MissingSubscriptionRegistration ... Microsoft.Compute` | Resource Provider not registered | `az provider register --namespace Microsoft.Compute` |
 | `InvalidParameter ... EncryptionAtHost` | Feature not registered | `az feature register --namespace Microsoft.Compute --name EncryptionAtHost`, wait for `Registered`, then `az provider register -n Microsoft.Compute` |
 | `Trusted Launch is not supported for this VM size / image` | Gen1 image or unsupported size | Use a Gen2 image / supported size, or `trusted_launch_enabled = false` |

@@ -60,7 +60,7 @@ resource "azurerm_kubernetes_cluster" "this" {
   #checkov:skip=CKV_AZURE_117:Customer-managed disk encryption needs a Disk Encryption Set + Key Vault; disks are encrypted with platform keys.
   #checkov:skip=CKV_AZURE_170:The Free tier is the cost-saving default; set sku_tier = "Standard" for the uptime SLA.
   #checkov:skip=CKV_AZURE_172:Secrets Store CSI driver is optional (key_vault_secrets_provider_enabled); rotation is on when it is enabled.
-  #checkov:skip=CKV_AZURE_226:Ephemeral OS disks need a VM size with a large enough cache/temp disk; B2s has none.
+  #checkov:skip=CKV_AZURE_226:Ephemeral OS disks need a VM size with a large enough cache/temp disk; B2als_v2 has none.
   #checkov:skip=CKV_AZURE_227:Encryption at host needs a per-subscription feature registration; it is a variable (host_encryption_enabled).
   #checkov:skip=CKV_AZURE_4:Container Insights is billed per GB; it turns on when log_analytics_workspace_id is set.
   #checkov:skip=CKV_AZURE_168:max_pods comes from system_node_pool (default 110, validation enforces >= 50); checkov cannot resolve optional() defaults.

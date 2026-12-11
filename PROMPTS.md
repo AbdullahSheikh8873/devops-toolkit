@@ -72,7 +72,7 @@ TERRAFORM RULES
 - AWS: use provider `default_tags` with Project, Environment, Owner, ManagedBy="Terraform". Azure: a local `common_tags` map applied to every resource.
 - Naming: "${var.project}-${var.environment}-<resource>" (Azure: follow CAF abbreviations, e.g. rg-, vnet-, kv-).
 - Default region: AWS us-east-1, Azure eastus (both variables).
-- COST SAFETY: defaults are always the cheapest working option (t3.micro / B1s, single AZ where possible, NAT Gateway / expensive features behind enable_* booleans defaulting to false). deletion_protection and similar are variables.
+- COST SAFETY: defaults are always the cheapest working option (t3.micro / Standard_B2ats_v2, single AZ where possible, NAT Gateway / expensive features behind enable_* booleans defaulting to false). deletion_protection and similar are variables.
 - SECURITY: no hardcoded secrets or account IDs; encryption at rest on by default; least-privilege IAM; no 0.0.0.0/0 ingress except 80/443 on load balancers; SSH CIDR is a required variable; passwords generated with random_password and stored in Secrets Manager / Key Vault.
 - Real `terraform.tfvars` and state files are never committed.
 
@@ -297,7 +297,7 @@ terraform/azure/foundation/nsg/
 - NSGs with rules from variables (web 80/443, ssh from var.ssh_allowed_cidrs, deny-all inbound defaults), subnet associations.
 
 terraform/azure/compute/virtual-machine/
-- Ubuntu 24.04 Linux VM (Standard_B1s default), NIC, optional public IP, SSH key auth only (password disabled), managed disk encryption, cloud-init custom_data installing nginx, system-assigned identity, boot diagnostics.
+- Ubuntu 24.04 Linux VM (Standard_B2ats_v2 default), NIC, optional public IP, SSH key auth only (password disabled), managed disk encryption, cloud-init custom_data installing nginx, system-assigned identity, boot diagnostics.
 
 terraform/azure/compute/vmss/
 - Linux VM Scale Set (Uniform or Flexible variable), autoscale settings on CPU, optional Load Balancer backend pool attachment, rolling upgrade policy. Use the 5.x attribute names (automatic_os_upgrade_enabled, automatic_rollback_enabled, accelerated_networking_enabled, ip_forwarding_enabled).
@@ -309,7 +309,7 @@ terraform/azure/compute/function-app/
 - Storage account, Flex Consumption (azurerm_function_app_flex_consumption) or Consumption plan (azurerm_linux_function_app) via variable, Python runtime, Application Insights, managed identity. azurerm_function_app was removed in 5.0.
 
 terraform/azure/compute/aks/
-- AKS cluster (latest supported version variable), system node pool (Standard_B2s default), optional user node pool, Azure CNI Overlay, managed identity, workload identity + OIDC issuer (default true in 5.x; set it explicitly), Azure RBAC for Kubernetes, Container Insights to a Log Analytics workspace ID input, AcrPull role assignment for an ACR ID input. The node_provisioning_profile block is required in 5.x.
+- AKS cluster (latest supported version variable), system node pool (Standard_B2als_v2 default), optional user node pool, Azure CNI Overlay, managed identity, workload identity + OIDC issuer (default true in 5.x; set it explicitly), Azure RBAC for Kubernetes, Container Insights to a Log Analytics workspace ID input, AcrPull role assignment for an ACR ID input. The node_provisioning_profile block is required in 5.x.
 - README: cost warning and the az aks get-credentials command.
 
 terraform/azure/compute/container-apps/

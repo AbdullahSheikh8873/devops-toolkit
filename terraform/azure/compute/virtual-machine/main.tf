@@ -78,11 +78,8 @@ resource "azurerm_linux_virtual_machine" "this" {
   computer_name       = "vm-${local.name_suffix}"
   resource_group_name = local.resource_group_name
   location            = var.location
-  # CONVENTIONS.md 2.7 names Standard_B1s as the cheapest default. Azure has announced the B-series v1
-  # retirement; Standard_B2ats_v2 is the cheaper successor (README, cost section).
-  # tflint-ignore: azurerm_linux_virtual_machine_retired_size
-  size = var.vm_size
-  zone = var.zone
+  size                = var.vm_size
+  zone                = var.zone
 
   network_interface_ids = [azurerm_network_interface.this.id]
 

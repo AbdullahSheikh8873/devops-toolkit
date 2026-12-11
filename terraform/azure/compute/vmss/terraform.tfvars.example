@@ -19,7 +19,7 @@ location    = "eastus"
 # --- Scale set --------------------------------------------------------------
 orchestration_mode = "Uniform" # or "Flexible"
 name               = "web"
-vm_size            = "Standard_B1s"
+vm_size            = "Standard_B2ats_v2"
 # zones            = ["1", "2", "3"]
 
 # networking/load-balancer: terraform output -raw backend_address_pool_id

@@ -4,7 +4,7 @@ A Linux VM Scale Set in Uniform or Flexible orchestration, with CPU-based autosc
 
 ## What this creates
 
-- **Scale set** `vmss-<project>-<env>-<name>` (`Standard_B1s`, Ubuntu 24.04 LTS Gen2), selected by `orchestration_mode`:
+- **Scale set** `vmss-<project>-<env>-<name>` (`Standard_B2ats_v2`, Ubuntu 24.04 LTS Gen2), selected by `orchestration_mode`:
   - `Uniform` (default): `azurerm_linux_virtual_machine_scale_set`, system-assigned identity, Trusted Launch, optional LB `health_probe_id`
   - `Flexible`: `azurerm_orchestrated_virtual_machine_scale_set`, user-assigned identities only, standard VM APIs per instance
 - SSH key login only, encrypted OS disks, managed boot diagnostics, cloud-init nginx demo (`enable_nginx_demo`).
@@ -79,7 +79,7 @@ flowchart LR
 | `tags` | Extra tags merged into the default tags. | `map(string)` | `{}` | no |
 | `upgrade_mode` | How model changes reach instances: Rolling (batches, health-gated), Automatic (all at once) or Manual. | `string` | `"Rolling"` | no |
 | `user_assigned_identity_ids` | User-assigned managed identities for the instances. Uniform also always gets a system-assigned identity; Flexible supports user-assigned identities only. | `list(string)` | `[]` | no |
-| `vm_size` | Instance size. Standard_B1s is the cheapest general-purpose size. | `string` | `"Standard_B1s"` | no |
+| `vm_size` | Instance size. Standard_B2ats_v2 (2 vCPU, 1 GiB, B-series v2) is the cheapest general-purpose size and replaces the retiring Standard_B1s. | `string` | `"Standard_B2ats_v2"` | no |
 | `zones` | Availability zones to spread instances over, e.g. ["1", "2", "3"]. Empty = regional (no zones). | `list(string)` | `[]` | no |
 
 ## Outputs
@@ -127,12 +127,11 @@ Terraform ignores `instances` after creation, so autoscale owns the instance cou
 
 | Item | Default | Approx. USD / month |
 |---|---|---|
-| `Standard_B1s` × 1 instance (730 h) | on | $7.59 per instance |
+| `Standard_B2ats_v2` × 1 instance (730 h) | on | ≈ $6.86 per instance |
 | OS disk Standard HDD S4 per instance | on | $1.54 per instance |
 | Autoscale setting, health extension | on | $0 |
-| Scaled out to the maximum (3 instances) | — | ≈ $27.40 |
-| `Standard_B2ats_v2` instead of B1s (B-series v1 is announced for retirement) | — | ≈ $6.90 per instance |
-| **Total (defaults, 1 instance)** | | **≈ $9.15** |
+| Scaled out to the maximum (3 instances) | — | ≈ $25.20 |
+| **Total (defaults, 1 instance)** | | **≈ $8.40** |
 
 Prices are estimates for eastus. Check the [Azure Pricing Calculator](https://azure.microsoft.com/pricing/calculator/) for your usage.
 
@@ -159,6 +158,6 @@ terraform destroy
 | `Rolling Upgrade mode is not supported for this Virtual Machine Scale Set because a health probe or health extension was not provided` | No health signal | Keep the Application Health extension (default) or pass `health_probe_id` |
 | Rolling upgrade stuck / `exceeded max unhealthy instance percent` | Health check fails (nginx not installed, wrong port/path) | Fix outbound internet or `health_check`; check `az vmss get-instance-view` |
 | `Automatic OS Upgrade is not supported` | Image version pinned, or Flexible mode | Use `version = "latest"`; Flexible does not support this policy here |
-| `OperationNotAllowed ... cores quota` | Regional vCPU quota | Lower `autoscale.maximum` or request quota |
+| `OperationNotAllowed ... cores quota` / `Standard BasV2 Family vCPUs` | Regional or family vCPU quota (each B2ats_v2 instance uses 2 vCPUs, so 3 instances need 6) | Lower `autoscale.maximum` or request quota for the BasV2 family |
 | `SkuNotAvailable` | Size not available in region / zone | Pick another size, zone or region |
 | Autoscale never scales | Metric threshold not reached, or cooldown | Load the instances (`stress`), check the autoscale run history in the portal |

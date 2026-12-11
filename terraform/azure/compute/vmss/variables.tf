@@ -137,8 +137,8 @@ variable "name" {
 
 variable "vm_size" {
   type        = string
-  description = "Instance size. Standard_B1s is the cheapest general-purpose size."
-  default     = "Standard_B1s"
+  description = "Instance size. Standard_B2ats_v2 (2 vCPU, 1 GiB, B-series v2) is the cheapest general-purpose size and replaces the retiring Standard_B1s."
+  default     = "Standard_B2ats_v2"
 }
 
 variable "zones" {

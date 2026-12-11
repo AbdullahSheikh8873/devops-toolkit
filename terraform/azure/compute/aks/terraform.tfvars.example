@@ -19,7 +19,7 @@ location    = "eastus"
 sku_tier = "Free" # "Standard" for the uptime SLA (~$73/month)
 
 system_node_pool = {
-  vm_size    = "Standard_B2s"
+  vm_size    = "Standard_B2als_v2"
   node_count = 1
   # auto_scaling_enabled = true
   # min_count = 1
