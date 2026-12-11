@@ -1,0 +1,12 @@
+provider "aws" {
+  region = var.region
+
+  default_tags {
+    tags = merge(var.tags, {
+      Project     = var.project
+      Environment = var.environment
+      Owner       = var.owner
+      ManagedBy   = "Terraform"
+    })
+  }
+}

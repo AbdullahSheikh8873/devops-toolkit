@@ -1,0 +1,56 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+region      = "us-east-1"
+
+# --- Where alarms go ----------------------------------------------------------
+# From messaging/sns (with publisher_service_principals = ["cloudwatch.amazonaws.com"]):
+#   terraform output -raw topic_arn
+alarm_topic_arns = [
+  # "arn:aws:sns:us-east-1:111122223333:acme-dev-alerts",
+]
+
+# --- Log groups: /acme/dev/<key> ------------------------------------------------
+log_groups = {
+  app = { retention_in_days = 14 }
+  # worker = { retention_in_days = 30, kms_key_arn = "arn:aws:kms:..." }
+}
+
+# --- Metric filter + alarm examples ---------------------------------------------
+metric_filters = {
+  app-errors = {
+    log_group_key = "app"
+    pattern       = "?ERROR ?Error ?error"
+    threshold     = 5
+  }
+  # JSON logs: pattern = "{ $.level = \"ERROR\" }"
+  # CIS 3.3 root account usage, on the CloudTrail log group (security/cloudtrail: terraform output -raw cloudwatch_log_group_name)
+  # root-usage = {
+  #   log_group_name = "/aws/cloudtrail/acme-dev-trail"
+  #   pattern        = "{ $.userIdentity.type = \"Root\" && $.userIdentity.invokedBy NOT EXISTS && $.eventType != \"AwsServiceEvent\" }"
+  # }
+}
+
+# --- Metric alarms ------------------------------------------------------------------
+# From compute/ec2: terraform output -raw instance_id
+ec2_cpu_alarms = {
+  # web = { instance_id = "i-0123456789abcdef0", threshold = 80 }
+}
+
+# From networking/alb: terraform output -raw alb_arn_suffix
+alb_5xx_alarms = {
+  # public = { load_balancer_arn_suffix = "app/acme-dev-alb/0123456789abcdef", threshold = 10 }
+}
+
+# From database/rds: terraform output -raw db_instance_identifier
+rds_free_storage_alarms = {
+  # main = { db_instance_identifier = "acme-dev-postgres", threshold_gib = 2 }
+}
+
+enable_composite_alarm = true
+enable_dashboard       = true

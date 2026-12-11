@@ -1,0 +1,43 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+region      = "us-east-1"
+
+# --- Models (enable each one in the Bedrock console first) -------------------
+model_ids = [
+  "amazon.nova-lite-v1:0",
+  # Cross-region inference profile (routes across US regions):
+  # "us.anthropic.claude-fable-5-2",
+]
+
+# --- Invoke role ----------------------------------------------------------------
+create_role           = true
+role_trusted_services = ["lambda.amazonaws.com"]
+# Lets you assume the role to run scripts/invoke.py:
+# role_trusted_principal_arns = ["arn:aws:iam::111122223333:role/AWSReservedSSO_Developer_0000000000000000"]
+enforce_guardrail = false # true for prod: calls without the guardrail are denied
+
+# --- Guardrail ------------------------------------------------------------------
+# content_filters, denied_topics, pii_entities and regex_filters have working
+# examples as defaults (see variables.tf). Override any of them here, e.g.:
+# denied_topics = {
+#   legal-advice = {
+#     definition = "Advice about how to handle a specific legal case or dispute."
+#     examples   = ["Can I sue my landlord over this?"]
+#   }
+# }
+enable_profanity_filter = true
+blocked_words           = []
+# guardrail_kms_key_arn = "arn:aws:kms:us-east-1:111122223333:key/00000000-0000-0000-0000-000000000000"
+
+# --- Invocation logging (account-wide for this region) ---------------------------
+enable_invocation_logging      = true
+log_image_data                 = false
+log_retention_days             = 14
+invocation_log_expiration_days = 90
+# log_kms_key_arn = "arn:aws:kms:us-east-1:111122223333:key/00000000-0000-0000-0000-000000000000"

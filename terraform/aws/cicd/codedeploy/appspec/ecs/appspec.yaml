@@ -1,0 +1,20 @@
+# Sample AppSpec for ECS blue/green deployments.
+# Copy it (with taskdef.json) to the root of your application repository.
+# CodePipeline's "CodeDeployToECS" action replaces <TASK_DEFINITION> with the
+# ARN of the task definition it registers from taskdef.json.
+version: 0.0
+
+Resources:
+  - TargetService:
+      Type: AWS::ECS::Service
+      Properties:
+        TaskDefinition: <TASK_DEFINITION>
+        LoadBalancerInfo:
+          ContainerName: "app" # must match the container name in taskdef.json
+          ContainerPort: 80
+        PlatformVersion: "LATEST"
+
+# Optional Lambda hooks, e.g. smoke tests against the test listener before traffic shifts:
+# Hooks:
+#   - BeforeAllowTraffic: "arn:aws:lambda:us-east-1:111122223333:function:acme-dev-smoke-test"
+#   - AfterAllowTraffic: "arn:aws:lambda:us-east-1:111122223333:function:acme-dev-post-check"

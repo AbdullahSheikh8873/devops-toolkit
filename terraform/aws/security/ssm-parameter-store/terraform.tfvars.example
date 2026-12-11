@@ -1,0 +1,39 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+region      = "us-east-1"
+# path_prefix = "/acme/dev"   # default: /<project>/<environment>
+
+# --- Plain configuration (String / StringList) -------------------------------
+parameters = {
+  "app/log-level" = {
+    value       = "info"
+    description = "Application log level."
+  }
+  "app/feature-flags" = {
+    type   = "StringList"
+    values = ["new-checkout", "dark-mode"]
+  }
+  "db/host" = {
+    value = "acme-dev-postgres.abc123.us-east-1.rds.amazonaws.com" # from database/rds: terraform output -raw address
+  }
+  "db/port" = {
+    value           = "5432"
+    allowed_pattern = "^[0-9]+$"
+  }
+}
+
+# --- Secrets (SecureString) ----------------------------------------------------
+# Do NOT put real secrets here. Pass them at run time instead:
+#   export TF_VAR_secure_parameters='{"app/api-key":"..."}'
+# secure_parameters = {}
+
+# From security/kms: terraform output -raw key_arn (null = alias/aws/ssm)
+# kms_key_arn = "arn:aws:kms:us-east-1:111122223333:key/00000000-0000-0000-0000-000000000000"
+
+create_read_policy = true

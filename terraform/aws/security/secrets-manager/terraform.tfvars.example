@@ -1,0 +1,30 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+region      = "us-east-1"
+name        = "app-db" # secret: acme-dev/app-db
+
+# --- Value: {"username": ..., "password": <generated>, ...extra_fields} -----
+username        = "app"
+password_length = 32
+# extra_fields = { engine = "postgres", host = "db.internal", port = "5432", dbname = "app" }
+
+# --- Encryption and deletion ------------------------------------------------
+# From security/kms: terraform output -raw key_arn (null = aws/secretsmanager)
+# kms_key_arn = "arn:aws:kms:us-east-1:111122223333:key/00000000-0000-0000-0000-000000000000"
+recovery_window_in_days = 7 # 0 = delete at once (labs), 30 in production
+
+# --- Optional rotation -------------------------------------------------------
+# rotation_lambda_arn = "arn:aws:lambda:us-east-1:111122223333:function:SecretsManagerRDSPostgreSQLRotationSingleUser"
+# rotation_days       = 30
+
+# --- Access ------------------------------------------------------------------
+create_read_policy    = true
+reader_principal_arns = [
+  # "arn:aws:iam::111122223333:role/acme-dev-app",
+]

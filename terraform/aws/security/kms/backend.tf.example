@@ -1,0 +1,11 @@
+# Copy to backend.tf to keep state in the S3 bucket from terraform/aws/00-backend.
+#   cd ../../00-backend && terraform output -raw state_bucket_name
+terraform {
+  backend "s3" {
+    bucket       = "<state_bucket_name>"
+    key          = "aws/security/kms/terraform.tfstate"
+    region       = "us-east-1"
+    encrypt      = true
+    use_lockfile = true
+  }
+}

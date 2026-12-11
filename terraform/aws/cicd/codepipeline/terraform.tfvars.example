@@ -1,0 +1,44 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project           = "acme"
+owner             = "platform-team"
+github_owner      = "acme"
+github_repository = "app"
+# From cicd/codebuild: terraform output -raw project_name / service_role_name
+codebuild_project_name      = "acme-dev-docker-build"
+codebuild_service_role_name = "acme-dev-docker-build-codebuild"
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+region      = "us-east-1"
+name        = "app" # pipeline: acme-dev-app
+branch      = "main"
+# trigger_file_paths = ["src/**", "Dockerfile"]
+
+# --- GitHub connection (approve once in the console after the first apply) -------
+create_connection = true
+# connection_arn  = "arn:aws:codeconnections:us-east-1:111122223333:connection/00000000-0000-0000-0000-000000000000"
+
+# --- Approval ---------------------------------------------------------------------
+enable_manual_approval = false # true for staging/prod
+# approval_sns_topic_arn = "arn:aws:sns:us-east-1:111122223333:acme-dev-alerts"
+
+# --- Deploy: ecs | codedeploy-ec2 | codedeploy-ecs | none -------------------------
+deploy_target = "ecs"
+
+# ecs (compute/ecs outputs)
+ecs_cluster_name = "acme-dev-cluster"
+ecs_service_name = "acme-dev-app"
+ecs_pass_role_arns = [
+  "arn:aws:iam::111122223333:role/acme-dev-app-task",      # terraform output -raw task_role_arn
+  "arn:aws:iam::111122223333:role/acme-dev-app-execution", # terraform output -raw execution_role_arn
+]
+
+# codedeploy-ec2 / codedeploy-ecs (cicd/codedeploy outputs)
+# codedeploy_application_name      = "acme-dev-ec2"
+# codedeploy_deployment_group_name = "acme-dev-ec2-in-place"
+
+# --- Artifacts --------------------------------------------------------------------
+artifact_expiration_days = 30
+# kms_key_arn = "arn:aws:kms:us-east-1:111122223333:key/00000000-0000-0000-0000-000000000000"

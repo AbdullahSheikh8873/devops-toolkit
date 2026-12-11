@@ -1,0 +1,45 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+region      = "us-east-1"
+
+# --- EC2 / Auto Scaling, in-place (set at least one of the two blocks) ----------
+ec2_deployment = {
+  # From compute/asg: terraform output -raw autoscaling_group_name
+  autoscaling_group_names = ["acme-dev-asg"]
+  # Or plain instances by tag (compute/ec2): all filters must match
+  # ec2_tag_filters = { Project = "acme", Environment = "dev" }
+
+  deployment_config_name = "CodeDeployDefault.OneAtATime"
+  # From networking/alb: terraform output -raw target_group_name
+  # target_group_name = "acme-dev-tg"
+  # ASG from a launch template: its instance role (compute/asg: terraform output -raw iam_role_name)
+  # instance_role_arns = ["arn:aws:iam::111122223333:role/acme-dev-asg"]
+}
+
+# --- ECS blue/green ------------------------------------------------------------------
+# The ECS service must use deployment_controller { type = "CODE_DEPLOY" }.
+# ecs_deployment = {
+#   cluster_name            = "acme-dev-cluster"   # compute/ecs: terraform output -raw cluster_name
+#   service_name            = "acme-dev-app"       # compute/ecs: terraform output -raw service_name
+#   prod_listener_arn       = "arn:aws:elasticloadbalancing:us-east-1:111122223333:listener/app/acme-dev-alb/0123456789abcdef/0123456789abcdef"
+#   test_listener_arn       = null                 # e.g. a :8080 listener for pre-traffic tests
+#   blue_target_group_name  = "acme-dev-blue"
+#   green_target_group_name = "acme-dev-green"
+#   deployment_config_name  = "CodeDeployDefault.ECSCanary10Percent5Minutes"
+#   ready_wait_minutes      = 0
+#   termination_wait_minutes = 5
+# }
+
+# --- Safety -------------------------------------------------------------------------------
+# From monitoring/cloudwatch: terraform output -json alarm_names
+alarm_names = [
+  # "acme-dev-alb-5xx-public",
+]
+# From messaging/sns: terraform output -raw topic_arn
+# notification_topic_arn = "arn:aws:sns:us-east-1:111122223333:acme-dev-alerts"

@@ -1,0 +1,39 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+email_contacts = {
+  oncall = "oncall@example.com" # receives a verification email: click the link
+}
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+region      = "us-east-1" # User Notifications API region
+
+# Hubs are account-wide. If the account already has hubs, set this to false.
+create_notification_hubs = true
+hub_regions              = ["us-east-1"]
+
+# --- What to notify about ----------------------------------------------------------
+name                 = "alarms"
+aggregation_duration = "SHORT" # NONE | SHORT (5 min) | LONG (12 h)
+
+event_rules = {
+  cloudwatch-alarms = {
+    source        = "aws.cloudwatch"
+    event_type    = "CloudWatch Alarm State Change"
+    event_pattern = "{\"detail\":{\"state\":{\"value\":[\"ALARM\"]}}}"
+    # Only this project's alarms (monitoring/cloudwatch names them acme-dev-*):
+    # event_pattern = "{\"detail\":{\"alarmName\":[{\"prefix\":\"acme-dev-\"}],\"state\":{\"value\":[\"ALARM\"]}}}"
+  }
+  # ec2-state = {
+  #   source     = "aws.ec2"
+  #   event_type = "EC2 Instance State-change Notification"
+  #   event_pattern = "{\"detail\":{\"state\":[\"stopped\",\"terminated\"]}}"
+  # }
+  # health = {
+  #   source     = "aws.health"
+  #   event_type = "AWS Health Event"
+  # }
+}

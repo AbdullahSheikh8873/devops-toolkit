@@ -1,0 +1,37 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+# From storage/ecr: terraform output -json repository_urls
+ecr_repository_url = "111122223333.dkr.ecr.us-east-1.amazonaws.com/acme-dev-app"
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+region      = "us-east-1"
+name        = "docker-build" # project: acme-dev-docker-build
+
+# --- Source ------------------------------------------------------------------
+source_type = "CODEPIPELINE" # driven by cicd/codepipeline
+# Stand-alone builds straight from GitHub instead:
+# source_type           = "GITHUB"
+# source_location       = "https://github.com/acme/app.git"
+# source_version        = "main"
+# github_connection_arn = "arn:aws:codeconnections:us-east-1:111122223333:connection/00000000-0000-0000-0000-000000000000"
+
+# --- Build ----------------------------------------------------------------------
+container_name  = "app" # compute/ecs: terraform output -raw container_name
+build_image     = "aws/codebuild/standard:7.0"
+compute_type    = "BUILD_GENERAL1_SMALL"
+privileged_mode = true # needed for docker build
+
+environment_variables = {
+  # APP_ENV = "dev"
+}
+parameter_store_variables = {
+  # NPM_TOKEN = "/acme/dev/ci/npm-token"  # security/ssm-parameter-store
+}
+
+# --- Cache and logs -------------------------------------------------------------
+enable_s3_cache    = false # LOCAL Docker layer cache by default
+log_retention_days = 14

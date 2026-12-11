@@ -1,0 +1,33 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+region      = "us-east-1"
+name        = "app" # alias: alias/acme-dev-app
+
+# --- Lifecycle --------------------------------------------------------------
+enable_key_rotation     = true
+rotation_period_in_days = 365
+deletion_window_in_days = 7 # 30 in production
+
+# --- Who may manage / use the key ---------------------------------------------
+# From foundation/iam or the console: role ARNs (no real values committed).
+admin_principal_arns = [
+  # "arn:aws:iam::111122223333:role/platform-admins",
+]
+usage_principal_arns = [
+  # "arn:aws:iam::111122223333:role/acme-dev-app",
+]
+
+# AWS services that encrypt with this key on behalf of this account.
+service_principals = [
+  # "sns.amazonaws.com",            # encrypted SNS topics
+  # "events.amazonaws.com",         # EventBridge -> encrypted SNS/SQS
+  # "cloudwatch.amazonaws.com",     # CloudWatch alarms -> encrypted SNS
+  # "cloudtrail.amazonaws.com",     # security/cloudtrail log files
+  # "logs.us-east-1.amazonaws.com", # encrypted CloudWatch log groups
+]

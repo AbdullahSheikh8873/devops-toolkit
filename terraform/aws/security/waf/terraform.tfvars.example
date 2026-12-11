@@ -1,0 +1,42 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+region      = "us-east-1"
+scope       = "REGIONAL" # CLOUDFRONT for networking/cloudfront (region must be us-east-1)
+
+# --- What to protect (REGIONAL only) -------------------------------------------
+# From networking/alb: terraform output -raw alb_arn
+associated_resource_arns = [
+  # "arn:aws:elasticloadbalancing:us-east-1:111122223333:loadbalancer/app/acme-dev-alb/0123456789abcdef",
+]
+
+# --- Rules --------------------------------------------------------------------
+rate_limit            = 2000 # requests per IP per window
+rate_limit_window_sec = 300
+rate_limit_action     = "block"
+blocked_ip_cidrs      = []
+
+# Default: IP reputation, Common, KnownBadInputs, SQLi. First rollout tip: count_only = true,
+# watch the logs for a few days, then switch to blocking.
+# Setting the map REPLACES the default: list every group you want to keep.
+# managed_rule_groups = {
+#   "aws-common" = {
+#     name           = "AWSManagedRulesCommonRuleSet"
+#     priority       = 20
+#     rules_to_count = ["SizeRestrictions_BODY"] # allow large uploads
+#   }
+#   "aws-linux" = {
+#     name     = "AWSManagedRulesLinuxRuleSet"
+#     priority = 50
+#   }
+# }
+
+# --- Logging --------------------------------------------------------------------
+enable_logging               = true
+log_only_blocked_and_counted = true
+log_retention_days           = 14

@@ -1,0 +1,31 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+region      = "us-east-1" # home region; the trail records all regions
+
+# --- Encryption ---------------------------------------------------------------
+# From security/kms (with "cloudtrail.amazonaws.com" in service_principals):
+#   terraform output -raw key_arn
+# kms_key_arn = "arn:aws:kms:us-east-1:111122223333:key/00000000-0000-0000-0000-000000000000"
+
+# --- S3 data events (extra cost) ------------------------------------------------
+enable_s3_data_events     = false
+s3_data_events_write_only = true
+# From storage/s3: terraform output -raw bucket_arn
+# s3_data_event_bucket_arns = ["arn:aws:s3:::acme-dev-data-abc123"]
+
+# --- Retention ----------------------------------------------------------------
+log_transition_to_glacier_days = 90
+log_expiration_days            = 365
+cloudwatch_log_retention_days  = 90
+enable_cloudwatch_logs         = true
+
+# --- Production hardening -------------------------------------------------------
+deny_log_deletion = false # true in production
+force_destroy     = true  # false in production
+enable_insights   = false

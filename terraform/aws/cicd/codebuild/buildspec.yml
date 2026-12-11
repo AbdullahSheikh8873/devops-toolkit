@@ -1,0 +1,56 @@
+# Sample buildspec: copy to the root of your application repository.
+# Builds the Docker image, tags it with the short commit SHA and "latest",
+# pushes both to ECR and writes the files the deploy stages need:
+#   imagedefinitions.json  -> CodePipeline "ECS" (standard) deploy action
+#   imageDetail.json       -> CodePipeline "CodeDeployToECS" (blue/green) action
+#   appspec.yml / scripts  -> CodeDeploy EC2/ASG deployments (copied when present)
+# Variables set by Terraform: ECR_REPOSITORY_URL, ECR_REGISTRY, CONTAINER_NAME, DOCKERFILE_PATH.
+version: 0.2
+
+env:
+  shell: bash
+
+phases:
+  pre_build:
+    commands:
+      - echo "Logging in to ${ECR_REGISTRY}"
+      - aws ecr get-login-password --region "${AWS_DEFAULT_REGION}" | docker login --username AWS --password-stdin "${ECR_REGISTRY}"
+      - COMMIT_SHA="${CODEBUILD_RESOLVED_SOURCE_VERSION:-manual}"
+      - IMAGE_TAG="${COMMIT_SHA:0:7}"
+      - echo "Image tag ${IMAGE_TAG}"
+  build:
+    commands:
+      - |
+        docker build \
+          --file "${DOCKERFILE_PATH}" \
+          --cache-from "${ECR_REPOSITORY_URL}:latest" \
+          --build-arg BUILDKIT_INLINE_CACHE=1 \
+          --tag "${ECR_REPOSITORY_URL}:${IMAGE_TAG}" \
+          --tag "${ECR_REPOSITORY_URL}:latest" \
+          .
+  post_build:
+    commands:
+      - |
+        if [ "${CODEBUILD_BUILD_SUCCEEDING}" != "1" ]; then
+          echo "Build failed, not pushing"; exit 1
+        fi
+      - docker push "${ECR_REPOSITORY_URL}:${IMAGE_TAG}"
+      # Repositories with immutable tags (storage/ecr) reject a second "latest" push; that is fine.
+      - docker push "${ECR_REPOSITORY_URL}:latest" || echo "latest not pushed (immutable tags?)"
+      - printf '[{"name":"%s","imageUri":"%s"}]' "${CONTAINER_NAME}" "${ECR_REPOSITORY_URL}:${IMAGE_TAG}" > imagedefinitions.json
+      - printf '{"ImageURI":"%s"}' "${ECR_REPOSITORY_URL}:${IMAGE_TAG}" > imageDetail.json
+      - cat imagedefinitions.json
+
+artifacts:
+  files:
+    - imagedefinitions.json
+    - imageDetail.json
+    - appspec.yml
+    - appspec.yaml
+    - taskdef.json
+    - scripts/**/*
+  discard-paths: no
+
+cache:
+  paths:
+    - /root/.cache/**/*
