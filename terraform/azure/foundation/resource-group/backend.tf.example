@@ -1,0 +1,11 @@
+# Copy to backend.tf to keep state in the storage account from terraform/azure/00-backend.
+#   cd ../../00-backend && terraform output -raw backend_config_example
+terraform {
+  backend "azurerm" {
+    resource_group_name  = "rg-<project>-tfstate"
+    storage_account_name = "<storage_account_name>"
+    container_name       = "tfstate"
+    key                  = "azure/foundation/resource-group/terraform.tfstate"
+    use_azuread_auth     = true
+  }
+}

@@ -1,0 +1,44 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+resource_group_name = "rg-acme-dev-network" # same group as the VNet, or:
+# create_resource_group = true
+
+# Your public IP for SSH: curl -s https://ifconfig.me  (never 0.0.0.0/0)
+ssh_allowed_cidrs = ["203.0.113.10/32"]
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+location    = "eastus"
+# subscription_id = "00000000-0000-0000-0000-000000000000"
+
+# --- NSGs -------------------------------------------------------------------
+# Subnet IDs: cd ../vnet && terraform output -json subnet_ids
+network_security_groups = {
+  web = {
+    allow_http_https_inbound = true
+    subnet_ids = {
+      # app = "/subscriptions/<sub>/resourceGroups/rg-acme-dev-network/providers/Microsoft.Network/virtualNetworks/vnet-acme-dev/subnets/snet-app"
+    }
+  }
+  app = {
+    allow_ssh_inbound  = true
+    allow_vnet_inbound = true
+    rules = {
+      AllowAppFromWebSubnet = {
+        priority                = 200
+        source_address_prefixes = ["10.20.1.0/24"]
+        destination_port_ranges = ["8080"]
+        description             = "App port from the web subnet only."
+      }
+    }
+    subnet_ids = {
+      # data = "/subscriptions/<sub>/.../subnets/snet-data"
+    }
+  }
+}
+
+# tags = { CostCenter = "1234" }

@@ -1,0 +1,41 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+resource_group_name = "rg-acme-dev-app" # or: create_resource_group = true
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+location    = "eastus"
+# subscription_id = "00000000-0000-0000-0000-000000000000"
+
+# --- Environment ------------------------------------------------------------
+# log_analytics_workspace_id = "<monitoring/log-analytics-monitor: terraform output -raw log_analytics_workspace_id>"
+# infrastructure_subnet_id   = "<subnet delegated to Microsoft.App/environments, /27 or larger>"
+# internal_load_balancer_enabled = false
+
+# --- App --------------------------------------------------------------------
+app_name        = "web"
+container_image = "mcr.microsoft.com/k8se/quickstart:latest"
+target_port     = 80
+cpu             = 0.25
+memory          = "0.5Gi"
+
+min_replicas             = 0 # scale to zero
+max_replicas             = 3
+http_concurrent_requests = 50
+
+external_ingress = true
+# ingress_allowed_cidrs = ["203.0.113.10/32"]
+
+env = {
+  # LOG_LEVEL = "info"
+}
+
+# Private image from ACR (storage/acr), pulled with the app identity:
+# acr_id          = "/subscriptions/<sub>/resourceGroups/rg-acme-dev-app/providers/Microsoft.ContainerRegistry/registries/cracmedevx7k2"
+# container_image = "cracmedevx7k2.azurecr.io/myapp:1.0.0"
+
+# tags = { CostCenter = "1234" }

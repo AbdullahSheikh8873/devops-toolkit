@@ -1,0 +1,17 @@
+# This folder bootstraps the state storage account, so it starts with LOCAL state.
+#
+# Optional, after the first `terraform apply`: move this folder's own state into
+# the account it just created.
+#   1. Copy this file to backend.tf and fill in the values from `terraform output`.
+#   2. Run: terraform init -migrate-state
+#
+# Keep a local copy of terraform.tfstate until the migration is verified.
+terraform {
+  backend "azurerm" {
+    resource_group_name  = "<resource_group_name output>"
+    storage_account_name = "<storage_account_name output>"
+    container_name       = "tfstate"
+    key                  = "azure/00-backend/terraform.tfstate"
+    use_azuread_auth     = true
+  }
+}

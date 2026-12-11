@@ -1,0 +1,36 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+resource_group_name = "rg-acme-dev-app" # foundation/resource-group output, or:
+# create_resource_group = true
+
+# cd ../../foundation/vnet && terraform output -json subnet_ids | jq -r .app
+subnet_id = "/subscriptions/<sub>/resourceGroups/rg-acme-dev-network/providers/Microsoft.Network/virtualNetworks/vnet-acme-dev/subnets/snet-app"
+
+# ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519   then paste the .pub content:
+admin_ssh_public_key = "ssh-ed25519 AAAA... you@laptop"
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+location    = "eastus"
+# subscription_id = "00000000-0000-0000-0000-000000000000"
+
+# --- VM ---------------------------------------------------------------------
+vm_name = "web01"
+vm_size = "Standard_B1s"
+# zone  = "1"
+
+os_disk_storage_account_type = "Standard_LRS" # StandardSSD_LRS / Premium_LRS for real workloads
+os_disk_size_gb              = 30
+
+enable_public_ip  = false # true = reachable directly (and apt works without a NAT Gateway)
+enable_nginx_demo = true
+# network_security_group_id = "<foundation/nsg: terraform output -json nsg_ids | jq -r .web>"
+# user_assigned_identity_ids = ["<foundation/rbac-identity: terraform output -raw identity_id>"]
+
+# encryption_at_host_enabled = true # after: az feature register --namespace Microsoft.Compute --name EncryptionAtHost
+
+# tags = { CostCenter = "1234" }

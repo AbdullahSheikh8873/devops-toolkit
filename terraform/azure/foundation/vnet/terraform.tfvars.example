@@ -1,0 +1,50 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+resource_group_name = "rg-acme-dev-network" # foundation/resource-group output, or:
+# create_resource_group = true
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+location    = "eastus"
+# subscription_id = "00000000-0000-0000-0000-000000000000"
+
+# --- Network ----------------------------------------------------------------
+address_space = ["10.20.0.0/16"]
+
+subnets = {
+  app = {
+    address_prefixes = ["10.20.1.0/24"]
+    nat_gateway      = true
+    # default_outbound_access_enabled = true # practice only: implicit internet egress without NAT/public IP
+  }
+  data = {
+    address_prefixes  = ["10.20.2.0/24"]
+    service_endpoints = ["Microsoft.Storage", "Microsoft.KeyVault"]
+  }
+  aks = {
+    address_prefixes = ["10.20.16.0/20"]
+    nat_gateway      = true
+  }
+  AppGatewaySubnet   = { address_prefixes = ["10.20.3.0/24"] }
+  AzureBastionSubnet = { address_prefixes = ["10.20.255.0/26"] }
+
+  # Delegated subnet example (App Service / Function App VNet integration):
+  # integration = {
+  #   address_prefixes = ["10.20.4.0/26"]
+  #   delegation = {
+  #     name         = "app-service"
+  #     service_name = "Microsoft.Web/serverFarms"
+  #     actions      = ["Microsoft.Network/virtualNetworks/subnets/action"]
+  #   }
+  # }
+}
+
+# --- Outbound internet ------------------------------------------------------
+enable_nat_gateway = false # ~$33/month; needed for private VMs/VMSS without a public IP
+# nat_gateway_zones = ["1"]
+
+# tags = { CostCenter = "1234" }

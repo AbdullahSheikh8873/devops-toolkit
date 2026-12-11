@@ -1,0 +1,33 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+resource_group_name = "rg-acme-dev-app" # or: create_resource_group = true
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+location    = "eastus" # Flex Consumption regions: az functionapp list-flexconsumption-locations -o table
+# subscription_id = "00000000-0000-0000-0000-000000000000"
+
+# --- Function app -----------------------------------------------------------
+name           = "api"             # func-acme-dev-api.azurewebsites.net
+plan_type      = "FlexConsumption" # or "Consumption" (classic Linux Y1)
+python_version = "3.12"
+
+instance_memory_in_mb  = 2048
+maximum_instance_count = 40
+
+app_settings = {
+  # MY_SETTING = "value"
+  # DB_PASSWORD = "@Microsoft.KeyVault(SecretUri=https://kv-acme-dev-x7k2.vault.azure.net/secrets/db-password)"
+}
+
+# Reuse a central workspace (monitoring/log-analytics-monitor) instead of creating one here:
+# log_analytics_workspace_id = "/subscriptions/<sub>/resourceGroups/rg-acme-dev-monitor/providers/Microsoft.OperationalInsights/workspaces/log-acme-dev"
+
+# Flex only: subnet delegated to Microsoft.App/environments
+# virtual_network_subnet_id = "/subscriptions/<sub>/.../subnets/snet-func"
+
+# tags = { CostCenter = "1234" }

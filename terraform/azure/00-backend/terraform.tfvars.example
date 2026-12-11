@@ -1,0 +1,31 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme" # 2-21 chars, lowercase, used as name prefix
+owner   = "platform-team"
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"    # dev | staging | prod
+location    = "eastus"
+
+# subscription_id = "00000000-0000-0000-0000-000000000000" # default: ARM_SUBSCRIPTION_ID or `az account show`
+# resource_providers_to_register = [] # if Microsoft.Storage is already registered or you lack permission
+
+# --- State storage ----------------------------------------------------------
+# resource_group_name  = "rg-acme-tfstate"         # default: rg-<project>-tfstate
+# storage_account_name = "stacmetfstate1234"       # default: st<project>tfstate<random>
+account_replication_type = "LRS" # ZRS / GZRS for production
+
+blob_soft_delete_retention_days      = 30
+container_soft_delete_retention_days = 30
+noncurrent_version_expiration_days   = 90
+
+# Lock the account to your public IP(s): curl -s https://ifconfig.me
+# allowed_ip_ranges = ["203.0.113.10"]
+
+# CI identities that run Terraform (object IDs), e.g. from foundation/rbac-identity:
+# state_contributor_principal_ids = ["11111111-1111-1111-1111-111111111111"]
+
+enable_delete_lock = false # true for production
+
+# tags = { CostCenter = "1234" }

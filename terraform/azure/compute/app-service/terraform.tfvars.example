@@ -1,0 +1,51 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+resource_group_name = "rg-acme-dev-app" # or: create_resource_group = true
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+location    = "eastus"
+# subscription_id = "00000000-0000-0000-0000-000000000000"
+
+# --- App --------------------------------------------------------------------
+name     = "web"  # app-acme-dev-web.azurewebsites.net (must be globally unique)
+sku_name = "B1"   # S1 / P0v3+ for deployment slots
+
+runtime = {
+  stack   = "node"
+  version = "22-lts"
+}
+# Container image instead of code:
+# runtime = {
+#   stack               = "docker"
+#   docker_image_name   = "nginx:1.27"
+#   docker_registry_url = "https://index.docker.io"
+# }
+# acr_id = "<storage/acr: terraform output -raw acr_id>" # pull from ACR with the managed identity
+
+app_settings = {
+  NODE_ENV = "production"
+}
+
+# Secrets from Key Vault (security/key-vault), resolved at runtime:
+# key_vault_id = "/subscriptions/<sub>/resourceGroups/rg-acme-dev-app/providers/Microsoft.KeyVault/vaults/kv-acme-dev-x7k2"
+# key_vault_references = {
+#   DATABASE_PASSWORD = "https://kv-acme-dev-x7k2.vault.azure.net/secrets/db-password"
+# }
+
+health_check_path   = "/"
+enable_staging_slot = false # needs sku_name S1 or higher
+
+# Only allow Front Door (or your office) in:
+# ip_restrictions = [
+#   { name = "frontdoor", priority = 100, service_tag = "AzureFrontDoor.Backend" },
+# ]
+
+# VNet integration (subnet delegated to Microsoft.Web/serverFarms, see foundation/vnet example):
+# virtual_network_subnet_id = "/subscriptions/<sub>/.../subnets/snet-integration"
+
+# tags = { CostCenter = "1234" }

@@ -1,0 +1,46 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+resource_group_name = "rg-acme-dev-app" # or: create_resource_group = true
+
+# cd ../../foundation/vnet && terraform output -json subnet_ids | jq -r .app
+subnet_id = "/subscriptions/<sub>/resourceGroups/rg-acme-dev-network/providers/Microsoft.Network/virtualNetworks/vnet-acme-dev/subnets/snet-app"
+
+admin_ssh_public_key = "ssh-ed25519 AAAA... you@laptop" # cat ~/.ssh/id_ed25519.pub
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+location    = "eastus"
+# subscription_id = "00000000-0000-0000-0000-000000000000"
+
+# --- Scale set --------------------------------------------------------------
+orchestration_mode = "Uniform" # or "Flexible"
+name               = "web"
+vm_size            = "Standard_B1s"
+# zones            = ["1", "2", "3"]
+
+# networking/load-balancer: terraform output -raw backend_address_pool_id
+# load_balancer_backend_address_pool_ids = ["<pool id>"]
+
+upgrade_mode                = "Rolling"
+enable_automatic_os_upgrade = true # Uniform only
+
+autoscale = {
+  minimum       = 1
+  default       = 1
+  maximum       = 3
+  scale_out_cpu = 70
+  scale_in_cpu  = 30
+  # notification_emails = ["oncall@example.com"]
+}
+
+health_check = {
+  protocol     = "http"
+  port         = 80
+  request_path = "/"
+}
+
+# tags = { CostCenter = "1234" }

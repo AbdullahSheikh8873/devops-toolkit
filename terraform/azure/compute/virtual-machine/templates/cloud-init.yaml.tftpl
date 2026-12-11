@@ -1,0 +1,17 @@
+#cloud-config
+# Demo web server: nginx with a page that shows which VM answered.
+package_update: true
+packages:
+  - nginx
+
+runcmd:
+  - |
+    cat > /var/www/html/index.html <<HTML
+    <!doctype html>
+    <html><head><title>${title}</title></head>
+    <body style="font-family: sans-serif">
+      <h1>${title}</h1>
+      <p>Served by <b>$(hostname)</b> at $(date -u +%Y-%m-%dT%H:%M:%SZ)</p>
+    </body></html>
+    HTML
+  - systemctl enable --now nginx

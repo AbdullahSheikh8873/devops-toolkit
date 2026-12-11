@@ -1,0 +1,47 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+# Existing group (foundation/resource-group: terraform output -json resource_group_names)
+resource_group_name = "rg-acme-dev-app"
+# ...or create one: create_resource_group = true
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+location    = "eastus"
+# subscription_id = "00000000-0000-0000-0000-000000000000"
+
+# --- Managed identity -------------------------------------------------------
+identity_name = "app" # id-acme-dev-app
+
+# principal_id omitted = this folder's managed identity.
+role_assignments = [
+  # { scope = "/subscriptions/<sub>/resourceGroups/rg-acme-dev-app", role_definition_name = "Reader" },
+  # { scope = "/subscriptions/<sub>/resourceGroups/rg-acme-dev-app/providers/Microsoft.KeyVault/vaults/kv-acme-dev-x7k2", role_definition_name = "Key Vault Secrets User" },
+  # { scope = "/subscriptions/<sub>/resourceGroups/rg-acme-dev-app", role_definition_name = "Reader", principal_id = "<group object id>", principal_type = "Group" },
+]
+
+create_custom_role = true # "VM Operator (acme-dev)" on the resource group
+
+# AKS workload identity (compute/aks: terraform output -raw oidc_issuer_url)
+# identity_federated_credentials = {
+#   aks-default-app = {
+#     issuer  = "https://eastus.oic.prod-aks.azure.com/<tenant>/<guid>/"
+#     subject = "system:serviceaccount:default:app"
+#   }
+# }
+
+# --- GitHub Actions OIDC ----------------------------------------------------
+enable_github_oidc = false
+# github_org          = "my-org"
+# github_repo         = "my-repo"
+# github_branches     = ["main"]
+# github_environments = ["production"]
+# github_role_assignments = [
+#   { scope = "/subscriptions/<sub>/resourceGroups/rg-acme-dev-app", role_definition_name = "Contributor" },
+# ]
+# add_github_subjects_to_identity = false # true = workflows can also sign in as the managed identity
+
+# tags = { CostCenter = "1234" }
