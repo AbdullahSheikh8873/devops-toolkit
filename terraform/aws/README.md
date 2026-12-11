@@ -1,6 +1,6 @@
 # AWS Terraform templates
 
-36 self-contained Terraform folders for AWS. Each one runs on its own: `cd` into it, copy `terraform.tfvars.example` to `terraform.tfvars`, `terraform init`, `terraform plan`, `terraform apply`. Inputs from other folders (VPC ID, subnet IDs, security group IDs, topic ARNs ...) are plain variables; each folder's README shows which `terraform output` gives them. Standards for every folder are in [CONVENTIONS.md](../../CONVENTIONS.md).
+37 self-contained Terraform folders for AWS (`00-backend` plus 36 service folders). Each one runs on its own: `cd` into it, copy `terraform.tfvars.example` to `terraform.tfvars`, `terraform init`, `terraform plan`, `terraform apply`. Inputs from other folders (VPC ID, subnet IDs, security group IDs, topic ARNs ...) are plain variables; each folder's README shows which `terraform output` gives them. Standards for every folder are in [CONVENTIONS.md](../../CONVENTIONS.md).
 
 All folders use Terraform >= 1.10, the AWS provider `~> 6.0`, default tags (`Project`, `Environment`, `Owner`, `ManagedBy`), cheapest working defaults and a committed `.terraform.lock.hcl` for linux_amd64, darwin_arm64 and windows_amd64.
 
