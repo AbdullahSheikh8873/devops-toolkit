@@ -4,6 +4,9 @@ locals {
   name_prefix    = "${var.project}-${var.environment}"
   name           = "${local.name_prefix}-${var.name}"
   container_name = var.name
+
+  # Exactly one of the two service resources exists.
+  service = one(concat(aws_ecs_service.this, aws_ecs_service.codedeploy))
 }
 
 # ---------------------------------------------------------------------------
@@ -99,8 +102,22 @@ resource "aws_ecs_task_definition" "this" {
 
 # ---------------------------------------------------------------------------
 # Service
+# Two variants because lifecycle.ignore_changes cannot be conditional:
+# - this:       deployment_controller = "ECS" (rolling update, circuit breaker);
+#               Terraform owns the task definition.
+# - codedeploy: deployment_controller = "CODE_DEPLOY" (blue/green through
+#               cicd/codedeploy); CodeDeploy owns the task definition and the
+#               active target group after the first deployment.
+# Switching between them replaces the service.
 # ---------------------------------------------------------------------------
+moved {
+  from = aws_ecs_service.this
+  to   = aws_ecs_service.this[0]
+}
+
 resource "aws_ecs_service" "this" {
+  count = var.deployment_controller == "ECS" ? 1 : 0
+
   name                              = local.name
   cluster                           = aws_ecs_cluster.this.id
   task_definition                   = aws_ecs_task_definition.this.arn
@@ -152,6 +169,56 @@ resource "aws_ecs_service" "this" {
   depends_on = [aws_ecs_cluster_capacity_providers.this]
 }
 
+resource "aws_ecs_service" "codedeploy" {
+  count = var.deployment_controller == "CODE_DEPLOY" ? 1 : 0
+
+  name                              = local.name
+  cluster                           = aws_ecs_cluster.this.id
+  task_definition                   = aws_ecs_task_definition.this.arn
+  desired_count                     = var.desired_count
+  platform_version                  = "LATEST"
+  enable_execute_command            = var.enable_execute_command
+  enable_ecs_managed_tags           = true
+  propagate_tags                    = "SERVICE"
+  health_check_grace_period_seconds = var.health_check_grace_period_seconds
+  wait_for_steady_state             = false
+
+  deployment_controller {
+    type = "CODE_DEPLOY"
+  }
+
+  dynamic "capacity_provider_strategy" {
+    for_each = var.capacity_provider_strategy
+
+    content {
+      capacity_provider = capacity_provider_strategy.value.capacity_provider
+      weight            = capacity_provider_strategy.value.weight
+      base              = capacity_provider_strategy.value.base
+    }
+  }
+
+  network_configuration {
+    subnets          = var.subnet_ids
+    security_groups  = var.security_group_ids
+    assign_public_ip = var.assign_public_ip
+  }
+
+  # Starts on the blue target group; CodeDeploy swaps it with the green one.
+  load_balancer {
+    target_group_arn = var.target_group_arn
+    container_name   = local.container_name
+    container_port   = var.container_port
+  }
+
+  lifecycle {
+    # CodeDeploy registers new task definitions and switches target groups;
+    # Terraform must not undo a deployment on the next apply.
+    ignore_changes = [desired_count, task_definition, load_balancer]
+  }
+
+  depends_on = [aws_ecs_cluster_capacity_providers.this]
+}
+
 # ---------------------------------------------------------------------------
 # Service auto scaling (target tracking on CPU)
 # ---------------------------------------------------------------------------
@@ -159,7 +226,7 @@ resource "aws_appautoscaling_target" "this" {
   count = var.enable_autoscaling ? 1 : 0
 
   service_namespace  = "ecs"
-  resource_id        = "service/${aws_ecs_cluster.this.name}/${aws_ecs_service.this.name}"
+  resource_id        = "service/${aws_ecs_cluster.this.name}/${local.service.name}"
   scalable_dimension = "ecs:service:DesiredCount"
   min_capacity       = var.autoscaling_min_capacity
   max_capacity       = var.autoscaling_max_capacity

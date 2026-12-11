@@ -23,7 +23,8 @@ ec2_deployment = {
 }
 
 # --- ECS blue/green ------------------------------------------------------------------
-# The ECS service must use deployment_controller { type = "CODE_DEPLOY" }.
+# The ECS service must use the CODE_DEPLOY controller
+# (compute/ecs: deployment_controller = "CODE_DEPLOY").
 # ecs_deployment = {
 #   cluster_name            = "acme-dev-cluster"   # compute/ecs: terraform output -raw cluster_name
 #   service_name            = "acme-dev-app"       # compute/ecs: terraform output -raw service_name

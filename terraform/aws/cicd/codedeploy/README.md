@@ -36,7 +36,7 @@ flowchart LR
   ```
 
   Optional ALB traffic control: target group from `terraform/aws/networking/alb`.
-- **ECS**: a service whose `deployment_controller` is `CODE_DEPLOY`, attached to the blue target group, and a second (green) target group on the same ALB. The `terraform/aws/compute/ecs` folder uses the default rolling controller; for blue/green, set the controller to `CODE_DEPLOY` and add the second target group there (the service must be recreated to change the controller).
+- **ECS**: a service whose `deployment_controller` is `CODE_DEPLOY`, attached to the blue target group, and a second (green) target group on the same ALB. With `terraform/aws/compute/ecs`, set `deployment_controller = "CODE_DEPLOY"` and `target_group_arn` to the blue group there (changing the controller of an existing service replaces it), and create the green target group on the same ALB.
 - Optional: alarms from `terraform/aws/monitoring/cloudwatch`, topic from `terraform/aws/messaging/sns`.
 
 <!-- BEGIN_TF_DOCS -->
@@ -130,7 +130,7 @@ terraform destroy
 
 - Destroy `cicd/codepipeline` first if it deploys through these groups.
 - Running deployments must finish or be stopped (`aws deploy stop-deployment`) before the group can be deleted.
-- An ECS service that uses the `CODE_DEPLOY` controller cannot be updated by CodeDeploy any more after this; switch it back in `compute/ecs` or destroy it.
+- An ECS service that uses the `CODE_DEPLOY` controller has no way to deploy once the deployment group is gone; set `deployment_controller = "ECS"` in `compute/ecs` (replaces the service) or destroy it.
 
 ## Security notes
 
@@ -144,7 +144,7 @@ terraform destroy
 | Error | Cause | Fix |
 |---|---|---|
 | `The overall deployment failed because too many individual instances failed` / `CodeDeploy agent was not able to receive the lifecycle event` | Agent not installed or not running, or instance role cannot read the revision | Install/start `codedeploy-agent`; allow `s3:GetObject` on the artifact bucket in the instance role |
-| `InvalidECSServiceException: Deployment group's ECS service must be configured for a CODE_DEPLOY deployment controller` | ECS service uses the rolling controller | Set `deployment_controller { type = "CODE_DEPLOY" }` on the service |
+| `InvalidECSServiceException: Deployment group's ECS service must be configured for a CODE_DEPLOY deployment controller` | ECS service uses the rolling controller | Set `deployment_controller = "CODE_DEPLOY"` in `compute/ecs` (or `deployment_controller { type = "CODE_DEPLOY" }` on your own service) |
 | `InvalidTargetGroupPairException` | Target groups not attached to the listener's load balancer | Both target groups must belong to the ALB of `prod_listener_arn` |
 | `ApplicationStop` hook fails on first deployment | The old revision's script fails on a fresh instance | Keep `stop_server.sh` tolerant (the sample exits 0) or redeploy with `--ignore-application-stop-failures` |
 | `iam:PassRole` denied during ASG deployments | ASG uses a launch template and the instance role is not in `instance_role_arns` | Add the instance role ARN |

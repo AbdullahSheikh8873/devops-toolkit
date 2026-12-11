@@ -50,6 +50,11 @@ desired_count = 1
 # target_group_arn = "arn:aws:elasticloadbalancing:us-east-1:111122223333:targetgroup/acme-dev-tg/0123456789abcdef"
 enable_execute_command = false
 
+# "ECS" = rolling updates (default). "CODE_DEPLOY" = blue/green through
+# cicd/codedeploy; needs target_group_arn (blue) and a second (green) target group
+# on the same ALB for the CodeDeploy deployment group.
+deployment_controller = "ECS"
+
 # --- Auto scaling -----------------------------------------------------------
 enable_autoscaling       = true
 autoscaling_min_capacity = 1

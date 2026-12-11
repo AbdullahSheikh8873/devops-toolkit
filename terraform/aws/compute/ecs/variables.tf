@@ -255,6 +255,22 @@ variable "health_check_grace_period_seconds" {
   }
 }
 
+variable "deployment_controller" {
+  type        = string
+  description = "ECS = rolling updates by ECS (Terraform or CodePipeline's ECS action roll out new task definitions). CODE_DEPLOY = blue/green through cicd/codedeploy: needs target_group_arn (the blue group), and CodeDeploy then owns the task definition and active target group. Changing it replaces the service."
+  default     = "ECS"
+
+  validation {
+    condition     = contains(["ECS", "CODE_DEPLOY"], var.deployment_controller)
+    error_message = "deployment_controller must be ECS or CODE_DEPLOY."
+  }
+
+  validation {
+    condition     = var.deployment_controller == "ECS" || var.target_group_arn != null
+    error_message = "deployment_controller = CODE_DEPLOY needs target_group_arn (the blue target group)."
+  }
+}
+
 variable "enable_execute_command" {
   type        = bool
   description = "Allow `aws ecs execute-command` (shell into running containers through SSM). Needs outbound access to SSM."

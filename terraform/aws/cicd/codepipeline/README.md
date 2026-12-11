@@ -34,7 +34,7 @@ flowchart LR
 - Terraform >= 1.10, AWS CLI v2, credentials with CodePipeline, CodeConnections, S3, IAM and (for the deploy target) CodeDeploy/ECS permissions.
 - Apply first:
   - `terraform/aws/storage/ecr` (image repository) and `terraform/aws/cicd/codebuild` with `source_type = "CODEPIPELINE"`;
-  - the deploy target: `terraform/aws/compute/ecs` (`ecs`), or `terraform/aws/cicd/codedeploy` with `compute/asg`/`compute/ec2` (`codedeploy-ec2`) or a `CODE_DEPLOY`-controlled ECS service (`codedeploy-ecs`).
+  - the deploy target: `terraform/aws/compute/ecs` (`ecs`), or `terraform/aws/cicd/codedeploy` with `compute/asg`/`compute/ec2` (`codedeploy-ec2`) or `compute/ecs` with `deployment_controller = "CODE_DEPLOY"` (`codedeploy-ecs`).
 - In the application repository: `Dockerfile`, `buildspec.yml` (sample in `cicd/codebuild`) and, for CodeDeploy, the `appspec` files from `cicd/codedeploy/appspec/`.
 - Permission to install the **AWS Connector for GitHub** app on the GitHub user or organization.
 

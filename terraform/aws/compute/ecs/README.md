@@ -6,7 +6,9 @@ An ECS cluster with Fargate and Fargate Spot capacity providers, a sample nginx 
 
 - **ECS cluster** `<project>-<env>-cluster` with the `FARGATE` and `FARGATE_SPOT` capacity providers; Container Insights behind `enable_container_insights` (off).
 - **Task definition** `<project>-<env>-<name>`: one container (`public.ecr.aws/nginx/nginx:stable-alpine` by default, or your ECR image), 0.25 vCPU / 512 MiB, awsvpc networking, logs to CloudWatch, plain `container_environment` plus `container_secrets` from Secrets Manager / SSM.
-- **Service** with `capacity_provider_strategy` (all On-Demand by default), platform `LATEST`, deployment circuit breaker with rollback, ECS managed tags, optional **ALB attachment** (`target_group_arn`) and optional **ECS Exec**.
+- **Service** with `capacity_provider_strategy` (all On-Demand by default), platform `LATEST`, ECS managed tags, optional **ALB attachment** (`target_group_arn`) and optional **ECS Exec**. Deployments by `deployment_controller`:
+  - `ECS` (default): rolling updates with the deployment circuit breaker and rollback;
+  - `CODE_DEPLOY`: blue/green through `terraform/aws/cicd/codedeploy`. The service starts on the blue target group (`target_group_arn`); afterwards CodeDeploy owns the task definition and the active target group, and Terraform ignores changes to them.
 - **Service auto scaling**: target tracking on average CPU (60%), 1-3 tasks.
 - **IAM**: an execution role (image pull, logs, only the listed secrets) and a separate task role for the application (`task_role_policy_arns`), both limited to this account.
 - **CloudWatch log group** `/ecs/<project>-<env>-<name>` with 14-day retention.
@@ -17,7 +19,7 @@ An ECS cluster with Fargate and Fargate Spot capacity providers, a sample nginx 
 flowchart LR
   alb[ALB target group<br/>target_type ip, optional] --> svc
   subgraph cluster[ECS cluster]
-    svc[Service<br/>circuit breaker] --> t1[Fargate task]
+    svc[Service<br/>rolling or CODE_DEPLOY] --> t1[Fargate task]
     svc --> t2[Fargate task]
   end
   t1 & t2 -->|awslogs| cw[CloudWatch Logs]
@@ -52,6 +54,7 @@ flowchart LR
 | `container_port` | Port the container listens on (also the target group port). | `number` | `80` | no |
 | `container_secrets` | Secrets injected as environment variables: name =&gt; Secrets Manager secret ARN or SSM parameter ARN. The execution role gets read access to exactly these. | `map(string)` | `{}` | no |
 | `cpu_architecture` | Task CPU architecture. ARM64 (Graviton) is ~20% cheaper; the image must support it (the default nginx image does). | `string` | `"X86_64"` | no |
+| `deployment_controller` | ECS = rolling updates by ECS (Terraform or CodePipeline's ECS action roll out new task definitions). CODE_DEPLOY = blue/green through cicd/codedeploy: needs target_group_arn (the blue group), and CodeDeploy then owns the task definition and active target group. Changing it replaces the service. | `string` | `"ECS"` | no |
 | `desired_count` | Initial number of tasks. Only used at creation when auto scaling is on: afterwards the scaling policy owns it. | `number` | `1` | no |
 | `enable_autoscaling` | Target tracking auto scaling of the task count on average CPU. | `bool` | `true` | no |
 | `enable_container_insights` | CloudWatch Container Insights for the cluster (custom metrics billed per task, roughly $1-3/month per task). | `bool` | `false` | no |
@@ -76,6 +79,7 @@ flowchart LR
 | `cluster_arn` | ECS cluster ARN. |
 | `cluster_name` | ECS cluster name. |
 | `container_name` | Container name in the task definition (needed for load balancer and pipeline image definitions). |
+| `deployment_controller` | Deployment controller of the service: ECS (rolling) or CODE_DEPLOY (blue/green via cicd/codedeploy). |
 | `execution_role_arn` | Task execution role ARN. |
 | `log_group_name` | CloudWatch log group of the containers. |
 | `service_name` | ECS service name (for CodeDeploy / CodePipeline ECS deploy actions). |
@@ -117,6 +121,8 @@ Deploy a new image version: change `container_image` and apply (a new task defin
 ```bash
 aws ecs execute-command --cluster <cluster> --task <task-id> --container web --interactive --command "/bin/sh"
 ```
+
+**Blue/green with CodeDeploy:** set `deployment_controller = "CODE_DEPLOY"` and `target_group_arn` to the blue target group, apply, then create a second (green) target group (`target_type = "ip"`) on the same ALB and pass both groups, the listener ARN and `cluster_name` / `service_name` from this folder to `ecs_deployment` in `terraform/aws/cicd/codedeploy`. From then on, deploy new images through CodeDeploy (or `cicd/codepipeline` with `deploy_target = "codedeploy-ecs"`), not by changing `container_image` here: Terraform no longer updates the service's task definition. Switching the controller on an existing service **replaces the service** (a short outage), so pick it before the service takes traffic.
 
 ## Estimated monthly cost
 
@@ -160,4 +166,6 @@ terraform destroy
 | Tasks start and stop, `Task failed ELB health checks` | Health check path/port wrong or the app SG does not allow the ALB | Fix the target group health check; allow `container_port` from the ALB SG |
 | `The target group ... has a target type of instance, which is incompatible with awsvpc` | ALB target group uses `instance` targets | Create the target group with `target_type = "ip"` in `networking/alb` |
 | `Invalid CPU or memory value specified` | Not a valid Fargate CPU/memory pair | 256 CPU: 512-2048 MiB; 512: 1024-4096; 1024: 2048-8192 ... |
+| `deployment_controller = CODE_DEPLOY needs target_group_arn` | Blue/green without a load balancer | Set `target_group_arn` to the blue target group |
+| `Unable to update task definition on services with a CODE_DEPLOY deployment controller` | Service updated outside CodeDeploy | Deploy through `cicd/codedeploy`; this folder already ignores task definition changes in that mode |
 | `exec format error` in the container log | Image architecture differs from `cpu_architecture` | Build a multi-arch image or set the matching `cpu_architecture` |

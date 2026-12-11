@@ -10,7 +10,12 @@ output "cluster_arn" {
 
 output "service_name" {
   description = "ECS service name (for CodeDeploy / CodePipeline ECS deploy actions)."
-  value       = aws_ecs_service.this.name
+  value       = local.service.name
+}
+
+output "deployment_controller" {
+  description = "Deployment controller of the service: ECS (rolling) or CODE_DEPLOY (blue/green via cicd/codedeploy)."
+  value       = var.deployment_controller
 }
 
 output "task_definition_arn" {
