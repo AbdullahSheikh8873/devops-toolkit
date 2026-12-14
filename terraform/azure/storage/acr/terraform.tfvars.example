@@ -1,0 +1,28 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+resource_group_name = "rg-acme-dev-app" # foundation/resource-group output, or:
+# create_resource_group = true
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+location    = "eastus"
+# subscription_id = "00000000-0000-0000-0000-000000000000"
+
+# --- Registry ---------------------------------------------------------------
+sku = "Basic" # Premium for geo-replication, private endpoints, retention policy
+
+# Premium only:
+# georeplication_locations        = ["westus2"]
+# global_endpoint_routing_enabled = true
+# zone_redundancy_enabled         = true
+# retention_policy_in_days        = 7
+
+# --- Access -----------------------------------------------------------------
+# acr_pull_principal_ids = ["<compute/app-service: terraform output -raw principal_id>"]
+# acr_push_principal_ids = ["<foundation/rbac-identity: terraform output -raw github_service_principal_object_id>"]
+
+# tags = { CostCenter = "1234" }

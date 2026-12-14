@@ -1,0 +1,45 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+resource_group_name = "rg-acme-dev-network" # foundation/resource-group output, or:
+# create_resource_group = true
+
+# foundation/vnet: terraform output -json subnet_ids | jq -r .AppGatewaySubnet
+subnet_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-acme-dev-network/providers/Microsoft.Network/virtualNetworks/vnet-acme-dev/subnets/AppGatewaySubnet"
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+location    = "eastus"
+# subscription_id = "00000000-0000-0000-0000-000000000000"
+
+# --- SKU / scaling ----------------------------------------------------------
+enable_waf             = false # true = WAF_v2 (~$323/month fixed instead of ~$180)
+waf_mode               = "Prevention"
+autoscale_min_capacity = 0
+autoscale_max_capacity = 2
+zones                  = [] # ["1", "2", "3"] for production
+
+# --- Backend ----------------------------------------------------------------
+# VMs / internal LB:
+backend_ip_addresses = ["10.20.1.4"]
+backend_protocol     = "Http"
+backend_port         = 80
+
+# App Service instead:
+# backend_fqdns                       = ["app-acme-dev.azurewebsites.net"]
+# backend_protocol                    = "Https"
+# backend_port                        = 443
+# pick_host_name_from_backend_address = true
+
+health_probe_path = "/"
+
+# --- HTTPS (optional) -------------------------------------------------------
+# PFX certificate stored in Key Vault (security/key-vault). Versionless secret ID:
+# https_certificate_key_vault_secret_id = "https://kv-acme-dev-x7k2.vault.azure.net/secrets/www-acme-com"
+# key_vault_id                          = "/subscriptions/.../providers/Microsoft.KeyVault/vaults/kv-acme-dev-x7k2"
+# listener_host_names                   = ["www.acme.com"]
+
+# tags = { CostCenter = "1234" }

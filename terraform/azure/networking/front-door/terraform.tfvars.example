@@ -1,0 +1,32 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+resource_group_name = "rg-acme-dev-network" # foundation/resource-group output, or:
+# create_resource_group = true
+
+# Public HTTPS origin, e.g. compute/app-service default host name.
+origin_host_name = "app-acme-dev.azurewebsites.net"
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+location    = "eastus" # resource group only; Front Door is global
+# subscription_id = "00000000-0000-0000-0000-000000000000"
+
+# --- Profile / origin -------------------------------------------------------
+sku_name          = "Standard_AzureFrontDoor" # Premium_AzureFrontDoor for managed WAF rules (~$330/month)
+health_probe_path = "/"
+enable_caching    = false
+
+# --- Custom domain (optional) -----------------------------------------------
+# custom_domain_host_name = "www.acme.com"
+# dns_zone_id             = "/subscriptions/.../resourceGroups/rg-acme-dev-dns/providers/Microsoft.Network/dnsZones/acme.com" # networking/dns-zone
+
+# --- WAF (optional) ---------------------------------------------------------
+enable_waf = false
+# waf_mode                  = "Detection"
+# waf_rate_limit_per_minute = 1000
+
+# tags = { CostCenter = "1234" }

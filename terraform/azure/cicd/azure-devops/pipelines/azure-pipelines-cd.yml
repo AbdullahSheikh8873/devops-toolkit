@@ -1,0 +1,138 @@
+# CD: deploy the image built by the CI pipeline to App Service and AKS,
+# first to the "dev" environment, then to "prod" after an approval.
+#
+# Copy this file to pipelines/azure-pipelines-cd.yml in the application repository.
+# Runs automatically after every successful CI run on main (pipeline resource
+# "app-ci" = <pipeline_name_prefix>-ci). The image tag is the CI run ID.
+#
+#   dev  : App Service "staging" slot  +  AKS namespace <K8S_NAMESPACE>-dev
+#   prod : (approval + main-only checks on the environment)
+#          swap staging -> production    +  AKS namespace <K8S_NAMESPACE>
+#
+# Expects Kubernetes manifests in k8s/*.yaml of the application repository whose
+# container image is $(ACR_LOGIN_SERVER)/$(IMAGE_REPOSITORY) (the tag is replaced),
+# and the staging slot of compute/app-service (enable_staging_slot = true).
+# Remove the App Service or AKS job when you deploy to only one of them.
+
+trigger: none
+pr: none
+
+resources:
+  pipelines:
+    - pipeline: ci
+      source: app-ci
+      trigger:
+        branches:
+          include:
+            - main
+
+pool:
+  vmImage: ubuntu-24.04
+
+variables:
+  - group: pipeline-settings
+  - name: azureServiceConnection
+    value: azure-arm
+  - name: imageTag
+    value: $(resources.pipeline.ci.runID)
+  - name: image
+    value: $(ACR_LOGIN_SERVER)/$(IMAGE_REPOSITORY):$(imageTag)
+
+stages:
+  # ---------------------------------------------------------------------------
+  - stage: Dev
+    displayName: Deploy to dev
+    jobs:
+      - deployment: AppServiceDev
+        displayName: App Service (staging slot)
+        environment: dev
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: none
+
+                - task: AzureWebAppContainer@1
+                  displayName: Deploy $(image) to the staging slot
+                  inputs:
+                    azureSubscription: ${{ variables.azureServiceConnection }}
+                    appName: $(APP_SERVICE_NAME)
+                    deployToSlotOrASE: true
+                    resourceGroupName: $(APP_SERVICE_RESOURCE_GROUP)
+                    slotName: staging
+                    containers: $(image)
+
+      - deployment: AksDev
+        displayName: AKS (namespace $(K8S_NAMESPACE)-dev)
+        environment: dev
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: none
+                - checkout: self
+                  fetchDepth: 1
+
+                - task: KubernetesManifest@1
+                  displayName: Apply k8s/*.yaml
+                  inputs:
+                    action: deploy
+                    connectionType: azureResourceManager
+                    azureSubscriptionConnection: ${{ variables.azureServiceConnection }}
+                    azureResourceGroup: $(AKS_RESOURCE_GROUP)
+                    kubernetesCluster: $(AKS_CLUSTER_NAME)
+                    useClusterAdmin: false
+                    namespace: $(K8S_NAMESPACE)-dev
+                    manifests: k8s/*.yaml
+                    containers: $(image)
+
+  # ---------------------------------------------------------------------------
+  - stage: Prod
+    displayName: Deploy to prod
+    dependsOn: Dev
+    condition: succeeded()
+    jobs:
+      # The "prod" environment holds the approval and the main-branch check,
+      # so both jobs wait for one approval before anything runs.
+      - deployment: AppServiceProd
+        displayName: App Service (swap staging -> production)
+        environment: prod
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: none
+
+                - task: AzureAppServiceManage@0
+                  displayName: Swap staging into production
+                  inputs:
+                    azureSubscription: ${{ variables.azureServiceConnection }}
+                    Action: Swap Slots
+                    WebAppName: $(APP_SERVICE_NAME)
+                    ResourceGroupName: $(APP_SERVICE_RESOURCE_GROUP)
+                    SourceSlot: staging
+                    SwapWithProduction: true
+
+      - deployment: AksProd
+        displayName: AKS (namespace $(K8S_NAMESPACE))
+        environment: prod
+        strategy:
+          runOnce:
+            deploy:
+              steps:
+                - download: none
+                - checkout: self
+                  fetchDepth: 1
+
+                - task: KubernetesManifest@1
+                  displayName: Apply k8s/*.yaml
+                  inputs:
+                    action: deploy
+                    connectionType: azureResourceManager
+                    azureSubscriptionConnection: ${{ variables.azureServiceConnection }}
+                    azureResourceGroup: $(AKS_RESOURCE_GROUP)
+                    kubernetesCluster: $(AKS_CLUSTER_NAME)
+                    useClusterAdmin: false
+                    namespace: $(K8S_NAMESPACE)
+                    manifests: k8s/*.yaml
+                    containers: $(image)

@@ -1,0 +1,32 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+resource_group_name = "rg-acme-dev-network" # foundation/resource-group output, or:
+# create_resource_group = true
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+location    = "eastus"
+# subscription_id = "00000000-0000-0000-0000-000000000000"
+
+# --- Bastion ----------------------------------------------------------------
+sku = "Basic" # Developer = free where available; Standard = native client (az network bastion ssh)
+
+# foundation/vnet: terraform output -json subnet_ids | jq -r .AzureBastionSubnet
+subnet_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-acme-dev-network/providers/Microsoft.Network/virtualNetworks/vnet-acme-dev/subnets/AzureBastionSubnet"
+
+# Developer SKU instead (no subnet, no public IP):
+# sku                = "Developer"
+# subnet_id          = null
+# virtual_network_id = "/subscriptions/.../virtualNetworks/vnet-acme-dev"
+
+# Standard / Premium only:
+# tunneling_enabled  = true
+# scale_units        = 2
+# file_copy_enabled  = false
+# ip_connect_enabled = false
+
+# tags = { CostCenter = "1234" }

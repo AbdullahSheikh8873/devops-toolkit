@@ -1,0 +1,56 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+# The Azure DevOps PAT is never in a file:
+#   export AZDO_PERSONAL_ACCESS_TOKEN="<pat>"
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+azure_devops_org_url = "https://dev.azure.com/my-org"
+
+resource_group_name = "rg-acme-dev-app" # holds the pipeline managed identity, or:
+# create_resource_group = true
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+location    = "eastus"
+# subscription_id = "00000000-0000-0000-0000-000000000000"
+
+# --- Project ----------------------------------------------------------------
+# devops_project_name = "acme"
+work_item_template = "Agile"
+
+# --- Repository -------------------------------------------------------------
+repository_source = "azure_repos" # or "github"
+repository_name   = "app"
+default_branch    = "main"
+min_reviewers     = 2
+# min_reviewers = 1 and allow_self_approval = true: one-person practice organization only
+
+# repository_source = "github"
+# github_repository = "my-org/my-app"
+# export TF_VAR_github_personal_access_token="<fine-grained PAT>"
+
+# --- Pipelines (names are also used in pipelines/*.yml) ---------------------
+pipeline_name_prefix    = "app"
+service_connection_name = "azure-arm"
+variable_group_name     = "pipeline-settings"
+image_repository        = "app"
+kubernetes_namespace    = "app"
+
+# environments = {
+#   dev  = { description = "Development" }
+#   prod = { description = "Production", require_approval = true }
+# }
+# approver_ids = ["<Azure DevOps user or group ID>"]
+
+# --- Deploy targets (outputs of other folders) ------------------------------
+# acr_id         = "<storage/acr: terraform output -raw acr_id>"
+# app_service_id = "<compute/app-service: terraform output -raw web_app_id>"
+# aks_cluster_id = "<compute/aks: terraform output -raw cluster_id>"
+
+# role_assignments = {
+#   read-rg = { scope = "/subscriptions/<sub>/resourceGroups/rg-acme-dev-app", role = "Reader" }
+# }
+
+# tags = { CostCenter = "1234" }

@@ -1,0 +1,40 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+resource_group_name = "rg-acme-dev-network" # foundation/resource-group output, or:
+# create_resource_group = true
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+location    = "eastus" # resource group only; DNS is global
+# subscription_id = "00000000-0000-0000-0000-000000000000"
+
+# --- Public zone ------------------------------------------------------------
+zone_name = "dev.acme.com" # delegate it to the name_servers output
+
+a_records = {
+  # app = { records = ["20.0.0.10"] }                          # networking/application-gateway public_ip_address
+  # "@" = { target_resource_id = "/subscriptions/.../publicIPAddresses/pip-acme-dev-lb" } # alias
+}
+
+cname_records = {
+  # www = { record = "fde-acme-dev-abc123.z01.azurefd.net" }   # networking/front-door endpoint_host_name
+}
+
+txt_records = {
+  "@" = { values = ["v=spf1 -all"] } # this domain sends no mail
+}
+
+# --- Private zone (optional) ------------------------------------------------
+# private_zone_name = "internal.acme.com"
+# private_zone_vnet_links = {
+#   main = { virtual_network_id = "/subscriptions/.../virtualNetworks/vnet-acme-dev", registration_enabled = true }
+# }
+# private_a_records = {
+#   db = { records = ["10.20.2.10"] }
+# }
+
+# tags = { CostCenter = "1234" }

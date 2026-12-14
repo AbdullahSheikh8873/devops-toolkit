@@ -1,0 +1,31 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+resource_group_name = "rg-acme-dev-data" # foundation/resource-group output, or:
+# create_resource_group = true
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+location    = "eastus"
+# subscription_id = "00000000-0000-0000-0000-000000000000"
+
+# --- Cache ------------------------------------------------------------------
+cache_type = "redis_cache" # "managed_redis" = Azure Managed Redis (successor service)
+
+# Azure Cache for Redis:
+sku_name         = "Basic" # Standard for an SLA (replica)
+capacity         = 0       # C0 = 250 MB
+maxmemory_policy = "volatile-lru"
+
+# Azure Managed Redis:
+# managed_redis_sku_name                  = "Balanced_B0"
+# managed_redis_high_availability_enabled = false
+
+# --- Access -----------------------------------------------------------------
+access_keys_authentication_enabled = true # false = Entra ID only
+# data_owner_principal_ids = ["<app managed identity principal ID>"]
+
+# tags = { CostCenter = "1234" }

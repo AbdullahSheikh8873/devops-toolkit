@@ -1,0 +1,106 @@
+# CI: test, build the container image and push it to Azure Container Registry.
+#
+# Copy this file to pipelines/azure-pipelines-ci.yml in the application repository.
+# Expects: a Dockerfile in the repository root, and (optionally) Python tests run by
+# pytest. Settings come from the "pipeline-settings" variable group created by
+# terraform/azure/cicd/azure-devops (ACR_NAME, ACR_LOGIN_SERVER, IMAGE_REPOSITORY).
+# Pushing uses the "azure-arm" service connection (workload identity federation,
+# AcrPush on the registry): no registry password anywhere.
+
+trigger:
+  branches:
+    include:
+      - main
+  paths:
+    exclude:
+      - "*.md"
+      - docs/*
+
+# Azure Repos: pull requests are built by the "CI build" branch policy.
+# GitHub: build pull requests into main.
+pr:
+  branches:
+    include:
+      - main
+
+pool:
+  vmImage: ubuntu-24.04
+
+variables:
+  - group: pipeline-settings
+  - name: azureServiceConnection
+    value: azure-arm
+  - name: imageTag
+    value: $(Build.BuildId)
+  - name: isMain
+    value: $[eq(variables['Build.SourceBranch'], 'refs/heads/main')]
+
+stages:
+  - stage: Test
+    displayName: Build and test
+    jobs:
+      - job: UnitTests
+        displayName: Unit tests
+        steps:
+          - checkout: self
+            fetchDepth: 1
+
+          - task: UsePythonVersion@0
+            displayName: Use Python 3.12
+            inputs:
+              versionSpec: "3.12"
+
+          - bash: |
+              set -euo pipefail
+              python -m pip install --upgrade pip
+              if [ -f requirements.txt ]; then pip install -r requirements.txt; fi
+              pip install pytest
+              # Exit code 5 = no tests collected: allowed so an empty template passes.
+              pytest --junitxml=test-results.xml || [ $? -eq 5 ]
+            displayName: Run pytest
+
+          - task: PublishTestResults@2
+            displayName: Publish test results
+            condition: succeededOrFailed()
+            inputs:
+              testResultsFormat: JUnit
+              testResultsFiles: test-results.xml
+              failTaskOnMissingResultsFile: false
+              testRunTitle: Unit tests
+
+      - job: DockerBuild
+        displayName: Docker build (no push)
+        steps:
+          - checkout: self
+            fetchDepth: 1
+
+          - bash: docker build --pull --tag "$(IMAGE_REPOSITORY):$(imageTag)" .
+            displayName: docker build
+
+  - stage: Push
+    displayName: Push to ACR
+    dependsOn: Test
+    # Only images built from main are pushed; pull request builds stop after Test.
+    condition: and(succeeded(), eq(variables.isMain, true))
+    jobs:
+      - job: Push
+        displayName: Build and push image
+        steps:
+          - checkout: self
+            fetchDepth: 1
+
+          - task: AzureCLI@2
+            displayName: Build and push $(IMAGE_REPOSITORY):$(imageTag)
+            inputs:
+              azureSubscription: ${{ variables.azureServiceConnection }}
+              scriptType: bash
+              scriptLocation: inlineScript
+              inlineScript: |
+                set -euo pipefail
+                az acr login --name "$(ACR_NAME)"
+                image="$(ACR_LOGIN_SERVER)/$(IMAGE_REPOSITORY)"
+                docker build --pull \
+                  --label "org.opencontainers.image.revision=$(Build.SourceVersion)" \
+                  --tag "$image:$(imageTag)" .
+                docker push "$image:$(imageTag)"
+                echo "Pushed $image:$(imageTag)"

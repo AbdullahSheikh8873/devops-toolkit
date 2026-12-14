@@ -1,0 +1,46 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+resource_group_name = "rg-acme-dev-data" # foundation/resource-group output, or:
+# create_resource_group = true
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+location    = "eastus"
+# subscription_id = "00000000-0000-0000-0000-000000000000"
+
+# --- Server -----------------------------------------------------------------
+postgresql_version = "17"
+sku_name           = "B_Standard_B1ms" # GP_Standard_D2ds_v5 for production
+storage_mb         = 32768
+databases          = ["appdb"]
+
+# security/key-vault: terraform output -raw key_vault_id (stores the generated admin password)
+key_vault_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-acme-dev-security/providers/Microsoft.KeyVault/vaults/kv-acme-dev-x7k2"
+
+# Entra ID admin (recommended):
+# entra_admin_object_id      = "<object ID of an Entra group>"
+# entra_admin_name           = "pg-admins"
+# entra_admin_principal_type = "Group"
+
+# --- Network: public + firewall ---------------------------------------------
+network_mode = "public"
+firewall_rules = {
+  office = { start_ip_address = "203.0.113.10", end_ip_address = "203.0.113.10" } # curl -s https://ifconfig.me
+}
+
+# --- Network: private VNet integration (instead) ----------------------------
+# network_mode        = "private"
+# delegated_subnet_id = "/subscriptions/.../subnets/snet-psql"   # delegated to Microsoft.DBforPostgreSQL/flexibleServers
+# virtual_network_id  = "/subscriptions/.../virtualNetworks/vnet-acme-dev"
+
+# --- Backup / HA ------------------------------------------------------------
+backup_retention_days        = 7
+geo_redundant_backup_enabled = false
+enable_high_availability     = false # GP_/MO_ SKUs only
+enable_delete_lock           = false # true for production
+
+# tags = { CostCenter = "1234" }

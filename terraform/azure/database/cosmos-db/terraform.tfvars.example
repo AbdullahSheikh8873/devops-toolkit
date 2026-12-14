@@ -1,0 +1,33 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+resource_group_name = "rg-acme-dev-data" # foundation/resource-group output, or:
+# create_resource_group = true
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+location    = "eastus"
+# subscription_id = "00000000-0000-0000-0000-000000000000"
+
+# --- Account ----------------------------------------------------------------
+capacity_mode                = "serverless" # or "provisioned" (+ autoscale_max_throughput / free_tier_enabled)
+consistency_level            = "Session"
+local_authentication_enabled = false # Entra ID only
+backup_type                  = "Continuous7Days"
+# allowed_ip_ranges          = ["203.0.113.10"]
+
+# --- Data -------------------------------------------------------------------
+database_name = "appdb"
+containers = {
+  items  = { partition_key_paths = ["/pk"] }
+  events = { partition_key_paths = ["/tenantId", "/day"], default_ttl = 2592000 } # 30 days
+}
+
+# --- Access -----------------------------------------------------------------
+# data_contributor_principal_ids = ["<app managed identity principal ID>"]
+enable_delete_lock = false # true for production
+
+# tags = { CostCenter = "1234" }

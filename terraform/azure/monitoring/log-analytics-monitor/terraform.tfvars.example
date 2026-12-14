@@ -1,0 +1,41 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+resource_group_name = "rg-acme-dev-app" # foundation/resource-group output, or:
+# create_resource_group = true
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+location    = "eastus"
+# subscription_id = "00000000-0000-0000-0000-000000000000"
+
+# --- Workspace --------------------------------------------------------------
+retention_in_days = 30 # 31 days are free
+daily_quota_gb    = -1 # e.g. 1 to cap a practice subscription
+# workspace_local_authentication_enabled = false # only AMA / diagnostic settings write here
+
+# --- Application Insights ---------------------------------------------------
+create_application_insights = true
+application_insights_type   = "web"
+
+# --- Alerts -----------------------------------------------------------------
+alert_email_addresses = ["oncall@example.com"]
+alert_window_size     = "PT5M"
+
+# vm_ids = ["/subscriptions/<sub>/resourceGroups/rg-acme-dev-vm/providers/Microsoft.Compute/virtualMachines/vm-acme-dev-01"]
+vm_cpu_threshold_percent = 80
+
+# app_service_ids = ["/subscriptions/<sub>/resourceGroups/rg-acme-dev-app/providers/Microsoft.Web/sites/app-acme-dev"]
+app_service_5xx_threshold = 10
+
+enable_activity_log_alerts = true
+
+# --- Diagnostic setting example ---------------------------------------------
+# diagnostic_target_resource_id  = "/subscriptions/<sub>/resourceGroups/rg-acme-dev-kv/providers/Microsoft.KeyVault/vaults/kv-acme-dev-xxxx"
+# diagnostic_log_category_groups = ["audit"]
+# diagnostic_metric_categories   = ["AllMetrics"]
+
+# tags = { CostCenter = "1234" }

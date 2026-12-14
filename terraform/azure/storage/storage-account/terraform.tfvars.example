@@ -1,0 +1,41 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+resource_group_name = "rg-acme-dev-data" # foundation/resource-group output, or:
+# create_resource_group = true
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+location    = "eastus"
+# subscription_id = "00000000-0000-0000-0000-000000000000"
+
+# --- Account ----------------------------------------------------------------
+account_replication_type  = "LRS" # ZRS / GZRS for production
+access_tier               = "Hot"
+shared_access_key_enabled = false # Entra ID only
+containers                = ["data", "backups"]
+
+# --- Lifecycle --------------------------------------------------------------
+lifecycle_tier_to_cool_after_days  = 30
+# lifecycle_tier_to_cold_after_days = 90
+# lifecycle_delete_after_days       = 365
+noncurrent_version_expiration_days = 90
+
+# --- Network (data plane is deny-by-default) --------------------------------
+allowed_ip_ranges = ["203.0.113.10"] # your public IP: curl -s https://ifconfig.me
+# allowed_subnet_ids = ["/subscriptions/.../subnets/snet-data"]     # needs the Microsoft.Storage service endpoint
+
+# enable_private_endpoint       = true
+# private_endpoint_subnet_id    = "/subscriptions/.../subnets/snet-data"
+# private_dns_zone_ids          = ["/subscriptions/.../privateDnsZones/privatelink.blob.core.windows.net"]
+# public_network_access_enabled = false
+
+# --- Access / protection ----------------------------------------------------
+# blob_data_contributor_principal_ids = ["<app managed identity principal ID>"]
+enable_delete_lock = false # true for production
+# log_analytics_workspace_id = "<monitoring/log-analytics-monitor: terraform output -raw log_analytics_workspace_id>"
+
+# tags = { CostCenter = "1234" }

@@ -1,0 +1,44 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+resource_group_name = "rg-acme-dev-app" # foundation/resource-group output, or:
+# create_resource_group = true
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+location    = "eastus"
+# subscription_id = "00000000-0000-0000-0000-000000000000"
+
+# --- Namespace --------------------------------------------------------------
+sku                = "Standard" # Basic = queues only
+local_auth_enabled = true       # false = Entra ID only (then create_sas_rules = false)
+create_sas_rules   = true
+
+# --- Entities ---------------------------------------------------------------
+queues = {
+  orders = {
+    max_delivery_count = 10
+    lock_duration      = "PT1M"
+    # requires_session = true # FIFO per session ID; cannot be changed later
+  }
+}
+
+topics = {
+  order-events = {
+    subscriptions = {
+      billing  = {}
+      shipping = { max_delivery_count = 5 }
+    }
+  }
+}
+
+# --- Entra ID roles (preferred over SAS) ------------------------------------
+# role_assignments = {
+#   api-send   = { principal_id = "<api identity>",    role = "Azure Service Bus Data Sender",   queue = "orders" }
+#   worker-rcv = { principal_id = "<worker identity>", role = "Azure Service Bus Data Receiver", queue = "orders" }
+# }
+
+# tags = { CostCenter = "1234" }

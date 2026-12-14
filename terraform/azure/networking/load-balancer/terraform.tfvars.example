@@ -1,0 +1,43 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+resource_group_name = "rg-acme-dev-network" # foundation/resource-group output, or:
+# create_resource_group = true
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+location    = "eastus"
+# subscription_id = "00000000-0000-0000-0000-000000000000"
+
+# --- Frontend ---------------------------------------------------------------
+# Public by default. For an internal load balancer set a subnet (foundation/vnet: terraform output -json subnet_ids | jq -r .app):
+# frontend_subnet_id          = "/subscriptions/.../subnets/snet-app"
+# frontend_private_ip_address = "10.20.1.10"
+zones = [] # ["1", "2", "3"] = zone-redundant frontend (no extra cost where zones exist)
+# domain_name_label = "acme-dev-web"
+
+# --- Backend ----------------------------------------------------------------
+health_probe = {
+  protocol     = "Http"
+  port         = 80
+  request_path = "/"
+}
+
+lb_rules = {
+  http = { frontend_port = 80, backend_port = 80 }
+  # https = { frontend_port = 443, backend_port = 443 }
+}
+
+# VM NICs to add (compute/virtual-machine: terraform output -raw network_interface_id).
+# backend_nic_ip_configurations = {
+#   web01 = { network_interface_id = "/subscriptions/.../networkInterfaces/nic-vm-acme-dev-web01" }
+# }
+
+# --- Outbound / SSH ---------------------------------------------------------
+enable_outbound_rule = true  # internet egress for backends in private subnets
+enable_ssh_nat_rule  = false # prefer Azure Bastion; the subnet NSG must allow 22 from ssh_allowed_cidrs
+
+# tags = { CostCenter = "1234" }

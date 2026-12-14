@@ -1,0 +1,42 @@
+# Copy to terraform.tfvars and edit. terraform.tfvars is gitignored.
+
+# --- Required ---------------------------------------------------------------
+project = "acme"
+owner   = "platform-team"
+
+resource_group_name = "rg-acme-dev-data" # foundation/resource-group output, or:
+# create_resource_group = true
+
+# --- Common -----------------------------------------------------------------
+environment = "dev"
+location    = "eastus"
+# subscription_id = "00000000-0000-0000-0000-000000000000"
+
+# --- Authentication ---------------------------------------------------------
+administrator_login = "sqladmin"
+# security/key-vault: terraform output -raw key_vault_id (stores the generated password)
+key_vault_id = "/subscriptions/00000000-0000-0000-0000-000000000000/resourceGroups/rg-acme-dev-security/providers/Microsoft.KeyVault/vaults/kv-acme-dev-x7k2"
+# entra_admin_object_id     = "<object ID of an Entra group of DBAs>"
+# entra_admin_login         = "sql-admins"
+# entra_authentication_only = true
+
+# --- Network ----------------------------------------------------------------
+firewall_rules = {
+  office = { start_ip_address = "203.0.113.10", end_ip_address = "203.0.113.10" } # curl -s https://ifconfig.me
+}
+allow_azure_services = false
+# allowed_subnet_ids = { app = "/subscriptions/.../subnets/snet-app" } # needs the Microsoft.Sql service endpoint
+
+# --- Database ---------------------------------------------------------------
+database_sku_name = "Basic" # or "GP_S_Gen5_1" (serverless, auto-pause)
+max_size_gb       = 2
+# serverless_auto_pause_delay_in_minutes = 60
+backup_retention_days     = 7
+backup_storage_redundancy = "Local"
+enable_delete_lock        = false # true for production
+
+# --- Auditing (optional) ----------------------------------------------------
+# auditing_storage_account_id = "<storage/storage-account: terraform output -raw storage_account_id>"
+# auditing_retention_in_days  = 90
+
+# tags = { CostCenter = "1234" }
