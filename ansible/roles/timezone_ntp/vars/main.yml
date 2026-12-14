@@ -1,0 +1,14 @@
+---
+# Internal constants; not meant to be overridden.
+timezone_ntp_supported_releases:
+  - jammy
+  - noble
+
+timezone_ntp_services:
+  - chrony
+  - timesyncd
+
+# Containers share the host clock: time daemons are configured but not started there.
+timezone_ntp_in_container: >-
+  {{ ansible_facts['virtualization_role'] | default('') == 'guest'
+     and ansible_facts['virtualization_type'] | default('') in ['docker', 'podman', 'container', 'containerd'] }}

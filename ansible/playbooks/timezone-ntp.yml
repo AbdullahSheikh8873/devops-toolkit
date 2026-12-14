@@ -1,0 +1,11 @@
+---
+# Time zone and NTP (chrony / timesyncd).
+#   make role ROLE=timezone_ntp [TARGET=<group>]
+#   ansible-playbook playbooks/timezone-ntp.yml [-e target=<group>]
+- name: Time zone and NTP (chrony / timesyncd)
+  hosts: "{{ target | default('all') }}"
+  become: true
+  roles:
+    - role: timezone_ntp
+      tags:
+        - timezone_ntp

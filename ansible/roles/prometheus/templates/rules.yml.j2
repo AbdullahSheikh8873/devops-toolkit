@@ -1,0 +1,2 @@
+# Managed by Ansible (role: prometheus). Manual changes are overwritten.
+{{ {'groups': [{'name': 'ansible-managed', 'rules': prometheus_alert_rules}]} | to_nice_yaml(indent=2, width=1000) }}

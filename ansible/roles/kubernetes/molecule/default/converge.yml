@@ -1,0 +1,9 @@
+---
+# kubeadm init / join need a real VM: the container test covers node preparation only.
+- name: Converge
+  hosts: all
+  become: true
+  vars:
+    kubernetes_prepare_only: true
+  roles:
+    - role: kubernetes

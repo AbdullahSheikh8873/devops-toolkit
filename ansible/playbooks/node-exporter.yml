@@ -1,0 +1,11 @@
+---
+# Prometheus node_exporter.
+#   make role ROLE=node_exporter [TARGET=<group>]
+#   ansible-playbook playbooks/node-exporter.yml [-e target=<group>]
+- name: Prometheus node_exporter
+  hosts: "{{ target | default('all') }}"
+  become: true
+  roles:
+    - role: node_exporter
+      tags:
+        - node_exporter

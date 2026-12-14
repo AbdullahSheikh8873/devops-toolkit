@@ -1,0 +1,80 @@
+---
+- name: Assert the target is a supported Ubuntu release
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] | default('') == 'Ubuntu'
+      - ansible_facts['distribution_release'] | default('') in mysql_supported_releases
+    fail_msg: >-
+      The mysql role supports Ubuntu 22.04 (jammy) and 24.04 (noble) only, found
+      {{ ansible_facts['distribution'] | default('unknown') }} {{ ansible_facts['distribution_version'] | default('') }}.
+    quiet: true
+
+- name: Refresh the APT cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+  # Safe in check mode too: without a cache a fresh host cannot even be dry-run.
+  check_mode: false
+
+- name: Install MySQL
+  ansible.builtin.apt:
+    name: "{{ mysql_packages }}"
+    state: present
+  register: mysql_install
+
+# In check mode on a fresh host MySQL is not installed yet, so nothing below can be checked.
+- name: Configure and start MySQL
+  when: mysql_install is not changed or not ansible_check_mode
+  block:
+    - name: Configure MySQL
+      ansible.builtin.template:
+        src: 99-ansible.cnf.j2
+        dest: /etc/mysql/mysql.conf.d/99-ansible.cnf
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart mysql
+
+    - name: Enable and start MySQL
+      ansible.builtin.systemd_service:
+        name: mysql
+        enabled: true
+        state: started
+
+- name: Apply pending restarts
+  ansible.builtin.meta: flush_handlers
+
+- name: Manage databases and users
+  when: mysql_install is not changed or not ansible_check_mode
+  block:
+    - name: Remove the test database
+      ansible.mysql.mysql_db:
+        name: test
+        state: absent
+        login_unix_socket: "{{ mysql_socket }}"
+
+    - name: Manage databases
+      ansible.mysql.mysql_db:
+        name: "{{ item['name'] }}"
+        encoding: "{{ item['encoding'] | default('utf8mb4') }}"
+        collation: "{{ item['collation'] | default('utf8mb4_0900_ai_ci') }}"
+        state: "{{ item['state'] | default('present') }}"
+        login_unix_socket: "{{ mysql_socket }}"
+      loop: "{{ mysql_databases }}"
+      loop_control:
+        label: "{{ item['name'] }}"
+
+    - name: Manage users
+      ansible.mysql.mysql_user:
+        name: "{{ item['name'] }}"
+        host: "{{ item['host'] | default('localhost') }}"
+        password: "{{ item['password'] | default(omit) }}"
+        priv: "{{ item['priv'] | default(omit) }}"
+        update_password: "{{ mysql_user_update_password }}"
+        state: "{{ item['state'] | default('present') }}"
+        column_case_sensitive: true
+        login_unix_socket: "{{ mysql_socket }}"
+      loop: "{{ mysql_users }}"
+      loop_control:
+        label: "{{ item['name'] }}@{{ item['host'] | default('localhost') }}"
+      no_log: true

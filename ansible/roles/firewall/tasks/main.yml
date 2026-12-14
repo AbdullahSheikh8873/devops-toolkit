@@ -1,0 +1,79 @@
+---
+- name: Assert the target is a supported Ubuntu release
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] | default('') == 'Ubuntu'
+      - ansible_facts['distribution_release'] | default('') in firewall_supported_releases
+    fail_msg: >-
+      The firewall role supports Ubuntu 22.04 (jammy) and 24.04 (noble) only, found
+      {{ ansible_facts['distribution'] | default('unknown') }} {{ ansible_facts['distribution_version'] | default('') }}.
+    quiet: true
+
+- name: Assert SSH source CIDRs are set
+  ansible.builtin.assert:
+    that:
+      - firewall_ssh_allowed_cidrs | length > 0
+    fail_msg: >-
+      firewall_ssh_allowed_cidrs is empty. Set it to the CIDRs that may SSH in
+      (your public IP/32, VPN or bastion range) so the firewall cannot lock you out.
+    quiet: true
+
+- name: Refresh the APT cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+  # Safe in check mode too: without a cache a fresh host cannot even be dry-run.
+  check_mode: false
+
+- name: Install ufw
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+  register: firewall_install
+
+# In check mode on a fresh host ufw is not installed yet, so its rules cannot be checked.
+- name: Configure and enable ufw
+  when: firewall_install is not changed or not ansible_check_mode
+  block:
+    - name: Set the default incoming policy
+      community.general.ufw:
+        direction: incoming
+        default: "{{ firewall_default_incoming }}"
+
+    - name: Set the default outgoing policy
+      community.general.ufw:
+        direction: outgoing
+        default: "{{ firewall_default_outgoing }}"
+
+    - name: Set the default routed policy
+      community.general.ufw:
+        direction: routed
+        default: "{{ firewall_default_routed }}"
+
+    - name: Allow SSH from the trusted CIDRs
+      community.general.ufw:
+        rule: "{{ firewall_ssh_rule }}"
+        port: "{{ firewall_ssh_port | string }}"
+        proto: tcp
+        from_ip: "{{ item }}"
+        comment: SSH (ansible)
+      loop: "{{ firewall_ssh_allowed_cidrs }}"
+
+    - name: Apply the extra rules
+      community.general.ufw:
+        rule: "{{ item.rule | default('allow') }}"
+        port: "{{ item.port | string }}"
+        proto: "{{ item.proto | default('tcp') }}"
+        from_ip: "{{ item.from | default('any') }}"
+        comment: "{{ item.comment | default(omit) }}"
+      loop: "{{ firewall_rules }}"
+      loop_control:
+        label: "{{ item.port }}/{{ item.proto | default('tcp') }} from {{ item.from | default('any') }}"
+
+    - name: Set the logging level
+      community.general.ufw:
+        logging: "{{ firewall_logging }}"
+
+    - name: Enable or disable ufw
+      community.general.ufw:
+        state: "{{ firewall_enabled | ternary('enabled', 'disabled') }}"

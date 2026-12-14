@@ -1,0 +1,31 @@
+---
+# Kubernetes minor version: selects the pkgs.k8s.io repository (one repository per minor).
+kubernetes_version: "1.36"
+
+# Exact package version (`apt-cache madison kubeadm`), e.g. "1.36.8-1.1". Empty = latest of the minor.
+kubernetes_package_version: ""
+
+# control_plane = kubeadm init (first control-plane node); worker = kubeadm join.
+kubernetes_node_role: worker
+
+# true = only prepare the node (kernel, containerd, packages) without init / join.
+kubernetes_prepare_only: false
+
+# Cluster networking (control plane). The pod CIDR must match the CNI (flannel default: 10.244.0.0/16).
+kubernetes_pod_network_cidr: 10.244.0.0/16
+kubernetes_service_cidr: 10.96.0.0/12
+
+# API server address on this node. Empty = kubeadm picks the default-route interface.
+kubernetes_apiserver_advertise_address: "{{ ansible_facts['default_ipv4']['address'] | default('') }}"
+
+# Stable "host:port" (DNS name or load balancer) for HA control planes. Empty = single control plane.
+kubernetes_control_plane_endpoint: ""
+
+# CNI manifest applied after `kubeadm init`. Pin a release URL in production.
+kubernetes_cni_manifest_url: https://github.com/flannel-io/flannel/releases/latest/download/kube-flannel.yml
+
+# Users (besides root) that get ~/.kube/config with cluster-admin rights on the control plane.
+kubernetes_kubectl_users: []
+
+# Worker join command; k8s-cluster.yml passes it from the control plane. Treated as a secret.
+kubernetes_join_command: ""

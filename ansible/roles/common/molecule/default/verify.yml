@@ -1,0 +1,36 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Gather package facts
+      ansible.builtin.package_facts:
+        manager: apt
+
+    - name: Assert the base packages are installed
+      ansible.builtin.assert:
+        that:
+          - "'curl' in ansible_facts['packages']"
+          - "'jq' in ansible_facts['packages']"
+          - "'unattended-upgrades' in ansible_facts['packages']"
+
+    - name: Read the journald drop-in
+      ansible.builtin.slurp:
+        src: /etc/systemd/journald.conf.d/50-ansible.conf
+      register: common_verify_journald
+
+    - name: Assert the journald limit is set
+      ansible.builtin.assert:
+        that:
+          - "'SystemMaxUse=500M' in (common_verify_journald['content'] | b64decode)"
+
+    - name: Read the sysctl file
+      ansible.builtin.slurp:
+        src: /etc/sysctl.d/60-ansible-common.conf
+      register: common_verify_sysctl
+
+    - name: Assert the kernel parameters are persisted
+      ansible.builtin.assert:
+        that:
+          - "'net.core.somaxconn=1024' in (common_verify_sysctl['content'] | b64decode)"

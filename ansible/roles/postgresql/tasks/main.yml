@@ -1,0 +1,127 @@
+---
+- name: Assert the target is a supported Ubuntu release
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] | default('') == 'Ubuntu'
+      - ansible_facts['distribution_release'] | default('') in postgresql_supported_releases
+    fail_msg: >-
+      The postgresql role supports Ubuntu 22.04 (jammy) and 24.04 (noble) only, found
+      {{ ansible_facts['distribution'] | default('unknown') }} {{ ansible_facts['distribution_version'] | default('') }}.
+    quiet: true
+
+- name: Refresh the APT cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+  # Safe in check mode too: without a cache a fresh host cannot even be dry-run.
+  check_mode: false
+
+- name: Install repository prerequisites
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+    state: present
+  when: postgresql_version | string | length > 0
+
+- name: Install the library deb822_repository needs
+  ansible.builtin.apt:
+    name: python3-debian
+    state: present
+  # Needed even to compute a check-mode diff; a helper library, not part of the managed service.
+  check_mode: false
+  when: postgresql_version | string | length > 0
+
+- name: Add the PGDG APT repository
+  ansible.builtin.deb822_repository:
+    name: pgdg
+    types:
+      - deb
+    uris: https://apt.postgresql.org/pub/repos/apt
+    suites:
+      - "{{ ansible_facts['distribution_release'] }}-pgdg"
+    components:
+      - main
+    signed_by: https://www.postgresql.org/media/keys/ACCC4CF8.asc
+    state: present
+  register: postgresql_apt_repo
+  when: postgresql_version | string | length > 0
+
+- name: Install PostgreSQL
+  ansible.builtin.apt:
+    name:
+      - "postgresql-{{ postgresql_effective_version }}"
+      # Driver for the community.postgresql modules; acl lets Ansible become the postgres user.
+      - python3-psycopg2
+      - acl
+    state: present
+    update_cache: "{{ postgresql_apt_repo is changed }}"
+  register: postgresql_install
+
+# In check mode on a fresh host PostgreSQL is not installed, so there is no cluster to configure.
+- name: Configure PostgreSQL
+  when: postgresql_install is not changed or not ansible_check_mode
+  block:
+    - name: Deploy the server settings
+      ansible.builtin.template:
+        src: 99-ansible.conf.j2
+        dest: "{{ postgresql_config_dir }}/conf.d/99-ansible.conf"
+        owner: postgres
+        group: postgres
+        mode: "0644"
+      notify: Restart postgresql
+
+    - name: Manage pg_hba.conf entries
+      community.postgresql.postgresql_pg_hba:
+        dest: "{{ postgresql_config_dir }}/pg_hba.conf"
+        contype: "{{ item['type'] | default('host') }}"
+        databases: "{{ item['database'] }}"
+        users: "{{ item['user'] }}"
+        source: "{{ item['address'] | default(omit) }}"
+        method: "{{ item['method'] | default('scram-sha-256') }}"
+        state: "{{ item['state'] | default('present') }}"
+        owner: postgres
+        group: postgres
+        mode: "0640"
+      loop: "{{ postgresql_hba_entries }}"
+      loop_control:
+        label: "{{ item['database'] }} {{ item['user'] }} {{ item['address'] | default('') }}"
+      notify: Reload postgresql
+
+    - name: Enable and start PostgreSQL
+      ansible.builtin.systemd_service:
+        name: postgresql
+        enabled: true
+        state: started
+
+# Outside any conditional block: meta tasks do not support "when".
+- name: Apply pending restarts
+  ansible.builtin.meta: flush_handlers
+
+- name: Manage roles and databases
+  when: postgresql_install is not changed or not ansible_check_mode
+  block:
+    - name: Manage roles
+      community.postgresql.postgresql_user:
+        name: "{{ item['name'] }}"
+        password: "{{ item['password'] | default(omit) }}"
+        role_attr_flags: "{{ item['role_attr_flags'] | default(omit) }}"
+        state: "{{ item['state'] | default('present') }}"
+      loop: "{{ postgresql_users }}"
+      loop_control:
+        label: "{{ item['name'] }}"
+      become: true
+      become_user: postgres
+      no_log: true
+
+    - name: Manage databases
+      community.postgresql.postgresql_db:
+        name: "{{ item['name'] }}"
+        owner: "{{ item['owner'] | default(omit) }}"
+        encoding: "{{ item['encoding'] | default('UTF8') }}"
+        template: template0
+        state: "{{ item['state'] | default('present') }}"
+      loop: "{{ postgresql_databases }}"
+      loop_control:
+        label: "{{ item['name'] }}"
+      become: true
+      become_user: postgres

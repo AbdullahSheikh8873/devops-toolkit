@@ -1,0 +1,25 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Run certbot
+      ansible.builtin.command: certbot --version
+      changed_when: false
+
+    - name: Stat the deploy hook
+      ansible.builtin.stat:
+        path: /etc/letsencrypt/renewal-hooks/deploy/50-ansible.sh
+      register: certbot_verify_hook
+
+    - name: Get the timer state
+      ansible.builtin.systemd_service:
+        name: certbot.timer
+      register: certbot_verify_timer
+
+    - name: Assert the hook and the timer
+      ansible.builtin.assert:
+        that:
+          - certbot_verify_hook['stat']['executable']
+          - certbot_verify_timer['status']['UnitFileState'] == 'enabled'

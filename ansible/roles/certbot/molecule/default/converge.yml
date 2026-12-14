@@ -1,0 +1,10 @@
+---
+# No real certificate can be issued in a container: this tests installation, hook and timer.
+- name: Converge
+  hosts: all
+  become: true
+  vars:
+    certbot_email: ops@example.com
+    certbot_certificates: []
+  roles:
+    - role: certbot

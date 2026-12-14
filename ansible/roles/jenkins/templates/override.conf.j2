@@ -1,0 +1,6 @@
+# Managed by Ansible (role: jenkins). Manual changes are overwritten.
+[Service]
+Environment="JENKINS_PORT={{ jenkins_http_port }}"
+Environment="JENKINS_LISTEN_ADDRESS={{ jenkins_listen_address }}"
+Environment="JENKINS_HOME={{ jenkins_home }}"
+Environment="JAVA_OPTS={{ jenkins_java_opts }}"

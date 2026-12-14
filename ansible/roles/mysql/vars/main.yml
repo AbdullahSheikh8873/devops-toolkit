@@ -1,0 +1,7 @@
+---
+# Internal constants; not meant to be overridden.
+mysql_supported_releases:
+  - jammy
+  - noble
+
+mysql_socket: /run/mysqld/mysqld.sock

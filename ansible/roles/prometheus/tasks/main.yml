@@ -1,0 +1,118 @@
+---
+- name: Assert the target is a supported Ubuntu release
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] | default('') == 'Ubuntu'
+      - ansible_facts['distribution_release'] | default('') in prometheus_supported_releases
+    fail_msg: >-
+      The prometheus role supports Ubuntu 22.04 (jammy) and 24.04 (noble) only, found
+      {{ ansible_facts['distribution'] | default('unknown') }} {{ ansible_facts['distribution_version'] | default('') }}.
+    quiet: true
+
+- name: Create the prometheus group
+  ansible.builtin.group:
+    name: prometheus
+    system: true
+    state: present
+
+- name: Create the prometheus user
+  ansible.builtin.user:
+    name: prometheus
+    group: prometheus
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+    home: /nonexistent
+    state: present
+
+- name: Create the install and configuration directories
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: directory
+    owner: root
+    group: prometheus
+    mode: "0755"
+  loop:
+    - "{{ prometheus_install_dir }}"
+    - "{{ prometheus_config_dir }}"
+    - "{{ prometheus_config_dir }}/rules"
+  register: prometheus_dirs
+
+- name: Create the data directory
+  ansible.builtin.file:
+    path: "{{ prometheus_data_dir }}"
+    state: directory
+    owner: prometheus
+    group: prometheus
+    mode: "0750"
+
+- name: Download Prometheus
+  ansible.builtin.get_url:
+    url: "{{ prometheus_release_url }}/{{ prometheus_dist }}.tar.gz"
+    dest: "{{ prometheus_install_dir }}/{{ prometheus_dist }}.tar.gz"
+    checksum: "sha256:{{ prometheus_release_url }}/sha256sums.txt"
+    owner: root
+    group: root
+    mode: "0644"
+  register: prometheus_download
+  # In check mode on a fresh host the directories above do not exist yet.
+  when: prometheus_dirs is not changed or not ansible_check_mode
+
+# In check mode on a fresh host (or a new version) nothing was downloaded, so nothing below can be checked.
+- name: Install, configure and run Prometheus
+  when: (prometheus_dirs is not changed and prometheus_download is not changed) or not ansible_check_mode
+  block:
+    - name: Unpack Prometheus
+      ansible.builtin.unarchive:
+        src: "{{ prometheus_install_dir }}/{{ prometheus_dist }}.tar.gz"
+        dest: "{{ prometheus_install_dir }}"
+        remote_src: true
+        owner: root
+        group: root
+        creates: "{{ prometheus_install_dir }}/{{ prometheus_dist }}/prometheus"
+
+    - name: Link the Prometheus binaries
+      ansible.builtin.file:
+        src: "{{ prometheus_install_dir }}/{{ prometheus_dist }}/{{ item }}"
+        dest: "/usr/local/bin/{{ item }}"
+        state: link
+      loop:
+        - prometheus
+        - promtool
+      notify: Restart prometheus
+
+    - name: Deploy the alerting rules
+      ansible.builtin.template:
+        src: rules.yml.j2
+        dest: "{{ prometheus_config_dir }}/rules/ansible.yml"
+        owner: root
+        group: prometheus
+        mode: "0640"
+        validate: /usr/local/bin/promtool check rules %s
+      notify: Reload prometheus
+
+    - name: Deploy prometheus.yml
+      ansible.builtin.template:
+        src: prometheus.yml.j2
+        dest: "{{ prometheus_config_dir }}/prometheus.yml"
+        owner: root
+        group: prometheus
+        mode: "0640"
+        validate: /usr/local/bin/promtool check config %s
+      notify: Reload prometheus
+
+    - name: Install the systemd unit
+      ansible.builtin.template:
+        src: prometheus.service.j2
+        dest: /etc/systemd/system/prometheus.service
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart prometheus
+
+    - name: Enable and start Prometheus
+      ansible.builtin.systemd_service:
+        name: prometheus
+        enabled: true
+        state: started
+        daemon_reload: true

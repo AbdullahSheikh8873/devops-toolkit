@@ -1,0 +1,11 @@
+---
+# Python 3 toolchain and virtualenvs.
+#   make role ROLE=python [TARGET=<group>]
+#   ansible-playbook playbooks/python.yml [-e target=<group>]
+- name: Python 3 toolchain and virtualenvs
+  hosts: "{{ target | default('python') }}"
+  become: true
+  roles:
+    - role: python
+      tags:
+        - python

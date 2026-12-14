@@ -1,0 +1,27 @@
+---
+# Users to manage. Each item:
+#   name:      login name (required)
+#   comment:   GECOS field
+#   uid:       fixed UID (optional)
+#   shell:     login shell (default users_default_shell)
+#   groups:    supplementary groups; missing groups are created
+#   sudo:      true = sudoers drop-in in /etc/sudoers.d
+#   ssh_keys:  list of public keys for ~/.ssh/authorized_keys
+#   state:     present (default) | absent
+users_list: []
+
+# Extra groups to create even when no user lists them.
+users_groups: []
+
+# Shell for users that do not set one.
+users_default_shell: /bin/bash
+
+# sudo without a password. Users get no password from this role (SSH keys only), so with
+# `false` they cannot use sudo until a password is set some other way.
+users_sudo_nopasswd: true
+
+# true = authorized_keys holds exactly the listed keys (others are removed).
+users_exclusive_ssh_keys: true
+
+# Delete the home directory and mail spool when a user is removed (state: absent).
+users_remove_home: false

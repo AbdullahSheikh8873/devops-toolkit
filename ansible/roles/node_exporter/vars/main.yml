@@ -1,0 +1,21 @@
+---
+# Internal constants; not meant to be overridden.
+node_exporter_supported_releases:
+  - jammy
+  - noble
+
+node_exporter_arch_map:
+  x86_64: amd64
+  aarch64: arm64
+
+node_exporter_arch: "{{ node_exporter_arch_map[ansible_facts['architecture']] | default('amd64') }}"
+node_exporter_dist: "node_exporter-{{ node_exporter_version }}.linux-{{ node_exporter_arch }}"
+node_exporter_install_dir: /opt/node_exporter
+node_exporter_release_url: "{{ node_exporter_download_base_url }}/v{{ node_exporter_version }}"
+
+node_exporter_args: >-
+  {{ ['--web.listen-address=' ~ node_exporter_listen_address,
+      '--collector.textfile.directory=' ~ node_exporter_textfile_dir]
+     + node_exporter_enabled_collectors | map('regex_replace', '^', '--collector.') | list
+     + node_exporter_disabled_collectors | map('regex_replace', '^', '--no-collector.') | list
+     + node_exporter_extra_args }}

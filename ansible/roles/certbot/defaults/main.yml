@@ -1,0 +1,31 @@
+---
+# Let's Encrypt account e-mail (expiry notices). Required when certbot_certificates is not empty.
+certbot_email: ""
+
+# Certificates to obtain. Each item:
+#   name:          certificate name -> /etc/letsencrypt/live/<name>/ (required)
+#   domains:       list of DNS names; DNS must already point at this host (required)
+#   authenticator: override certbot_authenticator for this certificate
+certbot_certificates: []
+
+# How domain ownership is proven:
+#   webroot    - files under certbot_webroot, served by nginx (nginx role: nginx_acme_webroot). Recommended.
+#   nginx      - certbot edits the nginx config itself (conflicts with template-managed sites).
+#   standalone - certbot binds port 80 itself (stop the web server first).
+certbot_authenticator: webroot
+certbot_webroot: /var/www/letsencrypt
+
+# Use the Let's Encrypt staging CA (untrusted certs, high rate limits) while testing.
+certbot_staging: false
+
+# ecdsa | rsa
+certbot_key_type: ecdsa
+
+# Extra certbot arguments for every request, e.g. ["--rsa-key-size", "4096"].
+certbot_extra_args: []
+
+# Command run after every successful renewal. Empty = no deploy hook.
+certbot_deploy_hook_command: systemctl reload nginx
+
+# Keep the packaged certbot.timer (twice-daily renewal) enabled.
+certbot_renewal_timer_enabled: true

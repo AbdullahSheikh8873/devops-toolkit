@@ -1,0 +1,19 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  vars:
+    users_list:
+      - name: molecule
+        comment: Molecule test user
+        groups:
+          - devs
+        sudo: true
+        ssh_keys:
+          - ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAezwwrfg+Xr544tZ9pAw7FxV3dahcaVW4h/wx68SjgV molecule@test
+      - name: first.last
+        sudo: true
+      - name: olduser
+        state: absent
+  roles:
+    - role: users

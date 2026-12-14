@@ -1,0 +1,20 @@
+---
+nginx_sites:
+  - name: app
+    server_name: app.example.com
+    listen: 80
+    proxy_pass: http://127.0.0.1:3000
+
+certbot_email: ops@example.com
+certbot_staging: false
+certbot_certificates: []
+#  - name: app
+#    domains: [app.example.com, www.app.example.com]
+
+firewall_rules:
+  - port: "80"
+    proto: tcp
+    comment: HTTP
+  - port: "443"
+    proto: tcp
+    comment: HTTPS

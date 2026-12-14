@@ -1,0 +1,94 @@
+---
+- name: Assert the target is a supported Ubuntu release
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] | default('') == 'Ubuntu'
+      - ansible_facts['distribution_release'] | default('') in timezone_ntp_supported_releases
+      - timezone_ntp_service in timezone_ntp_services
+    fail_msg: >-
+      The timezone_ntp role supports Ubuntu 22.04 (jammy) and 24.04 (noble) only, with timezone_ntp_service
+      one of {{ timezone_ntp_services }}; found {{ ansible_facts['distribution'] | default('unknown') }}
+      {{ ansible_facts['distribution_version'] | default('') }} and {{ timezone_ntp_service }}.
+    quiet: true
+
+- name: Refresh the APT cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+  # Safe in check mode too: without a cache a fresh host cannot even be dry-run.
+  check_mode: false
+
+- name: Install time zone data
+  ansible.builtin.apt:
+    name: tzdata
+    state: present
+  register: timezone_ntp_tzdata
+
+# In check mode on a fresh host tzdata is not installed yet, so the zone cannot be checked.
+- name: Set the time zone
+  community.general.timezone:
+    name: "{{ timezone_ntp_timezone }}"
+  when: timezone_ntp_tzdata is not changed or not ansible_check_mode
+
+- name: Configure chrony
+  when: timezone_ntp_service == 'chrony'
+  block:
+    - name: Install chrony
+      ansible.builtin.apt:
+        name: chrony
+        state: present
+      register: timezone_ntp_chrony_install
+
+    - name: Deploy chrony.conf
+      ansible.builtin.template:
+        src: chrony.conf.j2
+        dest: /etc/chrony/chrony.conf
+        owner: root
+        group: root
+        mode: "0644"
+      when: timezone_ntp_chrony_install is not changed or not ansible_check_mode
+      notify: Restart chrony
+
+    - name: Enable and start chrony
+      ansible.builtin.systemd_service:
+        name: chrony
+        enabled: true
+        state: started
+      when:
+        - not timezone_ntp_in_container
+        - timezone_ntp_chrony_install is not changed or not ansible_check_mode
+
+- name: Configure systemd-timesyncd
+  when: timezone_ntp_service == 'timesyncd'
+  block:
+    - name: Install systemd-timesyncd
+      ansible.builtin.apt:
+        name: systemd-timesyncd
+        state: present
+      register: timezone_ntp_timesyncd_install
+
+    - name: Create the timesyncd drop-in directory
+      ansible.builtin.file:
+        path: /etc/systemd/timesyncd.conf.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Deploy the timesyncd configuration
+      ansible.builtin.template:
+        src: timesyncd.conf.j2
+        dest: /etc/systemd/timesyncd.conf.d/50-ansible.conf
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart systemd-timesyncd
+
+    - name: Enable and start systemd-timesyncd
+      ansible.builtin.systemd_service:
+        name: systemd-timesyncd
+        enabled: true
+        state: started
+      when:
+        - not timezone_ntp_in_container
+        - timezone_ntp_timesyncd_install is not changed or not ansible_check_mode

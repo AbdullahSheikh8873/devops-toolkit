@@ -1,0 +1,12 @@
+# Managed by Ansible (role: mysql). Manual changes are overwritten.
+[mysqld]
+bind-address = {{ mysql_bind_address }}
+port = {{ mysql_port }}
+max_connections = {{ mysql_max_connections }}
+innodb_buffer_pool_size = {{ mysql_innodb_buffer_pool_size }}
+slow_query_log = {{ mysql_slow_query_log | ternary(1, 0) }}
+slow_query_log_file = /var/log/mysql/mysql-slow.log
+long_query_time = {{ mysql_long_query_time }}
+{% for key, value in mysql_extra_config.items() %}
+{{ key }} = {{ value }}
+{% endfor %}

@@ -1,0 +1,46 @@
+---
+# Rolling OS update: one host at a time (serial), stop at the first failure, reboot only when needed.
+#   ansible-playbook playbooks/update-servers.yml [-e target=web] [-e update_serial=2]
+- name: Rolling apt upgrade
+  hosts: "{{ target | default('all') }}"
+  become: true
+  serial: "{{ update_serial | default(1) }}"
+  max_fail_percentage: 0
+  tasks:
+    - name: Assert the target is Ubuntu
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['distribution'] | default('') == 'Ubuntu'
+        fail_msg: update-servers.yml only handles Ubuntu hosts.
+        quiet: true
+
+    - name: Upgrade all packages
+      ansible.builtin.apt:
+        upgrade: dist
+        update_cache: true
+        autoremove: true
+        autoclean: true
+      register: update_result
+
+    - name: Check whether a reboot is required
+      ansible.builtin.stat:
+        path: /var/run/reboot-required
+        get_checksum: false
+      register: update_reboot_required
+
+    - name: Reboot the host
+      ansible.builtin.reboot:
+        msg: Reboot by Ansible after package upgrades
+        reboot_timeout: 900
+        post_reboot_delay: 10
+      when: update_reboot_required['stat']['exists']
+
+    - name: Wait for SSH after the update
+      ansible.builtin.wait_for_connection:
+        timeout: 300
+
+    - name: Report the result
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: packages {{ 'upgraded' if update_result is changed else 'already current' }},
+          reboot {{ 'done' if update_reboot_required['stat']['exists'] else 'not needed' }}.

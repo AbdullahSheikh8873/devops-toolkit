@@ -1,0 +1,18 @@
+---
+galaxy_info:
+  role_name: certbot
+  namespace: devops_toolkit
+  author: devops-toolkit
+  description: Let's Encrypt certificates with certbot (webroot / nginx / standalone) and automatic renewal.
+  license: MIT
+  min_ansible_version: "2.17"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - jammy
+        - noble
+  galaxy_tags:
+    - certbot
+    - letsencrypt
+    - tls
+dependencies: []

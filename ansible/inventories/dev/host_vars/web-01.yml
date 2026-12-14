@@ -1,0 +1,4 @@
+---
+# Host-specific overrides win over group_vars. Example:
+common_hostname: web-01
+swap_file_size_mb: 2048

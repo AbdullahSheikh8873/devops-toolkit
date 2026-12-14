@@ -1,0 +1,132 @@
+---
+- name: Assert the target is a supported Ubuntu release
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] | default('') == 'Ubuntu'
+      - ansible_facts['distribution_release'] | default('') in grafana_supported_releases
+    fail_msg: >-
+      The grafana role supports Ubuntu 22.04 (jammy) and 24.04 (noble) only, found
+      {{ ansible_facts['distribution'] | default('unknown') }} {{ ansible_facts['distribution_version'] | default('') }}.
+    quiet: true
+
+- name: Assert an admin password is set
+  ansible.builtin.assert:
+    that:
+      - grafana_admin_password | length >= 8
+      - grafana_admin_password != 'admin'
+    fail_msg: Set grafana_admin_password (8+ characters, not "admin") from ansible-vault.
+    quiet: true
+  no_log: true
+
+- name: Refresh the APT cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+  # Safe in check mode too: without a cache a fresh host cannot even be dry-run.
+  check_mode: false
+
+- name: Install repository prerequisites
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+    state: present
+
+- name: Install the library deb822_repository needs
+  ansible.builtin.apt:
+    name: python3-debian
+    state: present
+  # Needed even to compute a check-mode diff; a helper library, not part of the managed service.
+  check_mode: false
+
+- name: Add the Grafana APT repository
+  ansible.builtin.deb822_repository:
+    name: grafana
+    types:
+      - deb
+    uris: "{{ grafana_repo_url }}"
+    suites:
+      - stable
+    components:
+      - main
+    signed_by: "{{ grafana_repo_key_url }}"
+    state: present
+  register: grafana_apt_repo
+
+# In check mode on a fresh host the repository is not really added, so nothing below can be checked.
+- name: Install and configure Grafana
+  when: grafana_apt_repo is not changed or not ansible_check_mode
+  block:
+    - name: Install Grafana
+      ansible.builtin.apt:
+        name: "{{ grafana_package ~ ('=' ~ grafana_version if grafana_version | length > 0 else '') }}"
+        state: present
+        update_cache: "{{ grafana_apt_repo is changed }}"
+
+    - name: Configure grafana.ini
+      community.general.ini_file:
+        path: /etc/grafana/grafana.ini
+        section: "{{ item['section'] }}"
+        option: "{{ item['option'] }}"
+        value: "{{ item['value'] | string }}"
+        owner: root
+        group: grafana
+        mode: "0640"
+      loop: "{{ grafana_ini_settings + grafana_ini_extra }}"
+      loop_control:
+        label: "{{ item['section'] }}.{{ item['option'] }}"
+      notify: Restart grafana
+
+    - name: Set the initial admin password
+      community.general.ini_file:
+        path: /etc/grafana/grafana.ini
+        section: security
+        option: admin_password
+        value: "{{ grafana_admin_password }}"
+        owner: root
+        group: grafana
+        mode: "0640"
+      no_log: true
+      notify: Restart grafana
+
+    - name: Provision the data sources
+      ansible.builtin.template:
+        src: datasources.yml.j2
+        dest: /etc/grafana/provisioning/datasources/ansible.yml
+        owner: root
+        group: grafana
+        mode: "0640"
+      notify: Restart grafana
+
+    - name: Install plugins
+      ansible.builtin.command:
+        argv:
+          - grafana
+          - cli
+          - plugins
+          - install
+          - "{{ item }}"
+        creates: "/var/lib/grafana/plugins/{{ item }}"
+      loop: "{{ grafana_plugins }}"
+      notify: Restart grafana
+
+# Restart before the first start: starting and then at once restarting a fresh install
+# interrupts Grafana's first-boot database migration and the restart fails.
+- name: Apply pending restarts
+  ansible.builtin.meta: flush_handlers
+
+- name: Enable and start Grafana
+  ansible.builtin.systemd_service:
+    name: grafana-server
+    enabled: true
+    state: started
+  when: grafana_apt_repo is not changed or not ansible_check_mode
+
+- name: Wait for the Grafana API
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ grafana_http_port }}/api/health"
+  register: grafana_health
+  until: grafana_health['status'] == 200
+  # The first start runs the database migrations, which can take a while on small hosts.
+  retries: 60
+  delay: 2
+  when: not ansible_check_mode

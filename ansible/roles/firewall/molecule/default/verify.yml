@@ -1,0 +1,18 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Read the ufw status
+      ansible.builtin.command: ufw status verbose
+      register: firewall_verify_ufw
+      changed_when: false
+
+    - name: Assert ufw is active with the expected rules
+      ansible.builtin.assert:
+        that:
+          - "'Status: active' in firewall_verify_ufw['stdout']"
+          - "'deny (incoming)' in firewall_verify_ufw['stdout']"
+          - firewall_verify_ufw['stdout'] is search('22/tcp\\s+ALLOW IN\\s+10\\.0\\.0\\.0/8')
+          - firewall_verify_ufw['stdout'] is search('9100/tcp\\s+ALLOW IN\\s+10\\.0\\.0\\.0/8')

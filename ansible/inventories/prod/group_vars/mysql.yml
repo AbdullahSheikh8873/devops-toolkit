@@ -1,0 +1,10 @@
+---
+mysql_bind_address: 127.0.0.1
+mysql_innodb_buffer_pool_size: 1G
+mysql_databases:
+  - name: app
+mysql_users:
+  - name: app
+    password: "{{ vault_mysql_app_password }}"
+    host: localhost
+    priv: "app.*:ALL"

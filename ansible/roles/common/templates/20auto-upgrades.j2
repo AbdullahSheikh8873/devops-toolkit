@@ -1,0 +1,4 @@
+// Managed by Ansible (role: common). Manual changes are overwritten.
+APT::Periodic::Update-Package-Lists "1";
+APT::Periodic::Unattended-Upgrade "{{ '1' if common_unattended_upgrades_enabled else '0' }}";
+APT::Periodic::AutocleanInterval "7";

@@ -1,0 +1,25 @@
+---
+# Internal constants; not meant to be overridden.
+prometheus_supported_releases:
+  - jammy
+  - noble
+
+prometheus_arch_map:
+  x86_64: amd64
+  aarch64: arm64
+
+prometheus_arch: "{{ prometheus_arch_map[ansible_facts['architecture']] | default('amd64') }}"
+prometheus_dist: "prometheus-{{ prometheus_version }}.linux-{{ prometheus_arch }}"
+prometheus_install_dir: /opt/prometheus
+prometheus_config_dir: /etc/prometheus
+prometheus_data_dir: /var/lib/prometheus
+prometheus_release_url: "{{ prometheus_download_base_url }}/v{{ prometheus_version }}"
+prometheus_port: "{{ prometheus_listen_address.split(':') | last }}"
+
+prometheus_args: >-
+  {{ ['--config.file=' ~ prometheus_config_dir ~ '/prometheus.yml',
+      '--storage.tsdb.path=' ~ prometheus_data_dir,
+      '--storage.tsdb.retention.time=' ~ prometheus_retention_time,
+      '--web.listen-address=' ~ prometheus_listen_address]
+     + (['--storage.tsdb.retention.size=' ~ prometheus_retention_size] if prometheus_retention_size | length > 0 else [])
+     + prometheus_extra_args }}

@@ -1,0 +1,18 @@
+---
+galaxy_info:
+  role_name: nginx
+  namespace: devops_toolkit
+  author: devops-toolkit
+  description: nginx web server and reverse proxy - hardened nginx.conf, static / proxy / HTTPS virtual hosts.
+  license: MIT
+  min_ansible_version: "2.17"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - jammy
+        - noble
+  galaxy_tags:
+    - nginx
+    - web
+    - proxy
+dependencies: []

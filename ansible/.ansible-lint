@@ -1,0 +1,18 @@
+---
+# ansible-lint configuration. Run from ansible/:  make lint
+profile: production
+exclude_paths:
+  - .ansible/
+  - collections/
+  - .cache/
+kinds:
+  - playbook: "**/playbooks/*.yml"
+  - inventory: "**/inventories/**/hosts.yml"
+  - yaml: "**/inventories/aws_ec2.yml"
+  - yaml: "**/inventories/azure_rm.yml"
+  - vars: "**/group_vars/**/*.yml"
+  - vars: "**/host_vars/**/*.yml"
+# Fail on warnings too: nothing is allowed to slip through.
+strict: true
+# Collections come from `make install` (requirements.yml); ansible-lint does not install them itself.
+offline: true

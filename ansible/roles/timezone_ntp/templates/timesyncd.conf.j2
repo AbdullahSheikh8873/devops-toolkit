@@ -1,0 +1,4 @@
+# Managed by Ansible (role: timezone_ntp). Manual changes are overwritten.
+[Time]
+NTP={{ (timezone_ntp_servers + timezone_ntp_pools) | join(' ') }}
+FallbackNTP=ntp.ubuntu.com

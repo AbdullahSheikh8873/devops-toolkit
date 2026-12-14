@@ -1,0 +1,29 @@
+# Managed by Ansible (role: ssh_hardening). Manual changes are overwritten.
+Port {{ ssh_hardening_port }}
+PermitRootLogin {{ ssh_hardening_permit_root_login }}
+PubkeyAuthentication yes
+PasswordAuthentication {{ ssh_hardening_password_authentication | ternary('yes', 'no') }}
+KbdInteractiveAuthentication no
+PermitEmptyPasswords no
+X11Forwarding {{ ssh_hardening_x11_forwarding | ternary('yes', 'no') }}
+AllowTcpForwarding {{ ssh_hardening_allow_tcp_forwarding | ternary('yes', 'no') }}
+AllowAgentForwarding {{ ssh_hardening_allow_agent_forwarding | ternary('yes', 'no') }}
+MaxAuthTries {{ ssh_hardening_max_auth_tries }}
+MaxSessions {{ ssh_hardening_max_sessions }}
+LoginGraceTime {{ ssh_hardening_login_grace_time }}
+ClientAliveInterval {{ ssh_hardening_client_alive_interval }}
+ClientAliveCountMax {{ ssh_hardening_client_alive_count_max }}
+UseDNS no
+LogLevel VERBOSE
+KexAlgorithms {{ ssh_hardening_kex_algorithms | join(',') }}
+Ciphers {{ ssh_hardening_ciphers | join(',') }}
+MACs {{ ssh_hardening_macs | join(',') }}
+{% if ssh_hardening_allow_users | length > 0 %}
+AllowUsers {{ ssh_hardening_allow_users | join(' ') }}
+{% endif %}
+{% if ssh_hardening_allow_groups | length > 0 %}
+AllowGroups {{ ssh_hardening_allow_groups | join(' ') }}
+{% endif %}
+{% if ssh_hardening_banner_enabled %}
+Banner /etc/issue.net
+{% endif %}

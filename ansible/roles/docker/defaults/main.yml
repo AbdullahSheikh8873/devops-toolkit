@@ -1,0 +1,30 @@
+---
+# Docker CE APT repository.
+docker_apt_repo_url: https://download.docker.com/linux/ubuntu
+docker_apt_channel: stable
+
+# Pin the engine version (`apt-cache madison docker-ce`), e.g. "5:29.1.3-1~ubuntu.24.04~noble".
+# Empty = latest from the repository at install time (never upgraded automatically afterwards).
+docker_version: ""
+
+# Packages installed next to docker-ce / docker-ce-cli.
+docker_plugin_packages:
+  - containerd.io
+  - docker-buildx-plugin
+  - docker-compose-plugin
+
+# Remove the distro's docker.io / podman-docker / containerd / runc first (they conflict with Docker CE).
+docker_remove_conflicting_packages: true
+
+# /etc/docker/daemon.json. Log rotation is on by default so container logs cannot fill the disk.
+docker_daemon_options:
+  log-driver: json-file
+  log-opts:
+    max-size: 10m
+    max-file: "3"
+
+# Users added to the `docker` group. Membership is root-equivalent: keep the list short.
+docker_users: []
+
+# Start Docker on boot.
+docker_service_enabled: true

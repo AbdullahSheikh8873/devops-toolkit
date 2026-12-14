@@ -1,0 +1,23 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  vars:
+    nginx_sites:
+      - name: static
+        server_name: static.test
+        default_server: true
+        root: /var/www/static
+      - name: api
+        server_name: api.test
+        proxy_pass: http://127.0.0.1:3000
+      - name: secure
+        server_name: secure.test
+        root: /var/www/static
+        ssl_certificate: /etc/ssl/molecule/secure.crt
+        ssl_certificate_key: /etc/ssl/molecule/secure.key
+      - name: retired
+        server_name: retired.test
+        state: absent
+  roles:
+    - role: nginx

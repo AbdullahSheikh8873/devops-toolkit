@@ -1,0 +1,20 @@
+---
+# Settings for every prod host. Secrets live in group_vars/all/vault.yml (ansible-vault encrypted,
+# gitignored); copy group_vars/all/vault.yml.example to start.
+environment_name: prod
+
+# REQUIRED: the CIDRs allowed to SSH in (VPN / bastion range). CHANGE before the first run.
+firewall_ssh_allowed_cidrs:
+  - 10.0.0.0/8
+
+users_list:
+  - name: deploy
+    comment: Deploy user managed by Ansible
+    sudo: true
+    groups: []
+    ssh_keys: []
+
+# Prod: reboots are planned (update-servers.yml), never automatic.
+common_unattended_upgrades_automatic_reboot: false
+timezone_ntp_timezone: Etc/UTC
+fail2ban_bantime: 24h

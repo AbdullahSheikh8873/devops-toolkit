@@ -1,0 +1,9 @@
+# Managed by Ansible (role: postgresql). Manual changes are overwritten.
+listen_addresses = '{{ postgresql_listen_addresses }}'
+port = {{ postgresql_port }}
+max_connections = {{ postgresql_max_connections }}
+shared_buffers = {{ postgresql_shared_buffers }}
+password_encryption = {{ postgresql_password_encryption }}
+{% for name, value in postgresql_settings.items() %}
+{{ name }} = {{ value }}
+{% endfor %}

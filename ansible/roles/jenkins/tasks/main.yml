@@ -1,0 +1,107 @@
+---
+- name: Assert the target is a supported Ubuntu release
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] | default('') == 'Ubuntu'
+      - ansible_facts['distribution_release'] | default('') in jenkins_supported_releases
+    fail_msg: >-
+      The jenkins role supports Ubuntu 22.04 (jammy) and 24.04 (noble) only, found
+      {{ ansible_facts['distribution'] | default('unknown') }} {{ ansible_facts['distribution_version'] | default('') }}.
+    quiet: true
+
+- name: Refresh the APT cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+  # Safe in check mode too: without a cache a fresh host cannot even be dry-run.
+  check_mode: false
+
+- name: Install Java and repository prerequisites
+  ansible.builtin.apt:
+    name:
+      - "{{ jenkins_java_package }}"
+      - fontconfig
+      - ca-certificates
+    state: present
+
+- name: Install the library deb822_repository needs
+  ansible.builtin.apt:
+    name: python3-debian
+    state: present
+  # Needed even to compute a check-mode diff; a helper library, not part of the managed service.
+  check_mode: false
+
+- name: Add the Jenkins APT repository
+  ansible.builtin.deb822_repository:
+    name: jenkins
+    types:
+      - deb
+    uris: "{{ jenkins_repo_url }}"
+    suites:
+      - binary/
+    signed_by: "{{ jenkins_repo_key_url }}"
+    state: present
+  register: jenkins_apt_repo
+
+# In check mode on a fresh host the repository is not really added, so nothing below can be checked.
+- name: Install and configure Jenkins
+  when: jenkins_apt_repo is not changed or not ansible_check_mode
+  block:
+    - name: Install Jenkins
+      ansible.builtin.apt:
+        name: "{{ 'jenkins=' ~ jenkins_version if jenkins_version | length > 0 else 'jenkins' }}"
+        state: present
+        update_cache: "{{ jenkins_apt_repo is changed }}"
+
+    - name: Create the systemd drop-in directory
+      ansible.builtin.file:
+        path: /etc/systemd/system/jenkins.service.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Configure port, listen address and JVM options
+      ansible.builtin.template:
+        src: override.conf.j2
+        dest: /etc/systemd/system/jenkins.service.d/override.conf
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart jenkins
+
+    - name: Enable and start Jenkins
+      ansible.builtin.systemd_service:
+        name: jenkins
+        enabled: true
+        state: started
+        daemon_reload: true
+
+- name: Apply pending restarts
+  ansible.builtin.meta: flush_handlers
+
+- name: Wait for the Jenkins UI
+  ansible.builtin.uri:
+    url: "http://127.0.0.1:{{ jenkins_http_port }}/login"
+    status_code:
+      - 200
+      - 403
+  register: jenkins_login_page
+  until: jenkins_login_page['status'] in [200, 403]
+  retries: "{{ (jenkins_startup_timeout | int / 5) | int }}"
+  delay: 5
+  when:
+    - jenkins_wait_for_startup
+    - not ansible_check_mode
+
+- name: Look for the initial admin password
+  ansible.builtin.stat:
+    path: "{{ jenkins_home }}/secrets/initialAdminPassword"
+  register: jenkins_initial_password
+
+- name: Show where the initial admin password is
+  ansible.builtin.debug:
+    msg: >-
+      Finish the setup wizard at http://<host>:{{ jenkins_http_port }}/ with the password from
+      `sudo cat {{ jenkins_home }}/secrets/initialAdminPassword`.
+  when: jenkins_initial_password['stat']['exists'] | default(false)

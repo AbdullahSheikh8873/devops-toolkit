@@ -1,0 +1,10 @@
+---
+# Test fixture: a user to add to the docker group.
+- name: Prepare
+  hosts: all
+  become: true
+  tasks:
+    - name: Create a test user
+      ansible.builtin.user:
+        name: molecule
+        state: present

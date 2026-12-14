@@ -1,0 +1,21 @@
+---
+# First run on new servers: baseline, users, SSH hardening, firewall.
+# Typical first run with the cloud image's default user:
+#   ansible-playbook playbooks/bootstrap.yml -u ubuntu        (Azure: -u azureuser)
+# Check that you can log in with a key of a `users_list` sudo user before closing your session.
+- name: Bootstrap hosts
+  hosts: "{{ target | default('all') }}"
+  become: true
+  roles:
+    - role: common
+      tags:
+        - common
+    - role: users
+      tags:
+        - users
+    - role: ssh_hardening
+      tags:
+        - ssh_hardening
+    - role: firewall
+      tags:
+        - firewall

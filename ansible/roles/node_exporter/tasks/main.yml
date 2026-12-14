@@ -1,0 +1,91 @@
+---
+- name: Assert the target is a supported Ubuntu release
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] | default('') == 'Ubuntu'
+      - ansible_facts['distribution_release'] | default('') in node_exporter_supported_releases
+    fail_msg: >-
+      The node_exporter role supports Ubuntu 22.04 (jammy) and 24.04 (noble) only, found
+      {{ ansible_facts['distribution'] | default('unknown') }} {{ ansible_facts['distribution_version'] | default('') }}.
+    quiet: true
+
+- name: Create the node_exporter group
+  ansible.builtin.group:
+    name: "{{ node_exporter_user }}"
+    system: true
+    state: present
+
+- name: Create the node_exporter user
+  ansible.builtin.user:
+    name: "{{ node_exporter_user }}"
+    group: "{{ node_exporter_user }}"
+    system: true
+    shell: /usr/sbin/nologin
+    create_home: false
+    home: /nonexistent
+    state: present
+
+- name: Create the install directory
+  ansible.builtin.file:
+    path: "{{ node_exporter_install_dir }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  register: node_exporter_dir
+
+- name: Create the textfile collector directory
+  ansible.builtin.file:
+    path: "{{ node_exporter_textfile_dir }}"
+    state: directory
+    owner: "{{ node_exporter_user }}"
+    group: "{{ node_exporter_user }}"
+    mode: "0755"
+
+- name: Download node_exporter
+  ansible.builtin.get_url:
+    url: "{{ node_exporter_release_url }}/{{ node_exporter_dist }}.tar.gz"
+    dest: "{{ node_exporter_install_dir }}/{{ node_exporter_dist }}.tar.gz"
+    checksum: "sha256:{{ node_exporter_release_url }}/sha256sums.txt"
+    owner: root
+    group: root
+    mode: "0644"
+  register: node_exporter_download
+  # In check mode on a fresh host the directory above does not exist yet.
+  when: node_exporter_dir is not changed or not ansible_check_mode
+
+# In check mode on a fresh host (or a new version) nothing was downloaded, so nothing below can be checked.
+- name: Install and run node_exporter
+  when: (node_exporter_dir is not changed and node_exporter_download is not changed) or not ansible_check_mode
+  block:
+    - name: Unpack node_exporter
+      ansible.builtin.unarchive:
+        src: "{{ node_exporter_install_dir }}/{{ node_exporter_dist }}.tar.gz"
+        dest: "{{ node_exporter_install_dir }}"
+        remote_src: true
+        owner: root
+        group: root
+        creates: "{{ node_exporter_install_dir }}/{{ node_exporter_dist }}/node_exporter"
+
+    - name: Link the node_exporter binary
+      ansible.builtin.file:
+        src: "{{ node_exporter_install_dir }}/{{ node_exporter_dist }}/node_exporter"
+        dest: /usr/local/bin/node_exporter
+        state: link
+      notify: Restart node_exporter
+
+    - name: Install the systemd unit
+      ansible.builtin.template:
+        src: node_exporter.service.j2
+        dest: /etc/systemd/system/node_exporter.service
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart node_exporter
+
+    - name: Enable and start node_exporter
+      ansible.builtin.systemd_service:
+        name: node_exporter
+        enabled: true
+        state: started
+        daemon_reload: true

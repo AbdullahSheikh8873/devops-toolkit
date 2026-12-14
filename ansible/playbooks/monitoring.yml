@@ -1,0 +1,21 @@
+---
+# node_exporter on every host, then Prometheus (scraping them all) and Grafana on the monitoring group.
+#   ansible-playbook playbooks/monitoring.yml
+- name: Install node_exporter on every host
+  hosts: all
+  become: true
+  roles:
+    - role: node_exporter
+      tags:
+        - node_exporter
+
+- name: Install Prometheus and Grafana
+  hosts: monitoring
+  become: true
+  roles:
+    - role: prometheus
+      tags:
+        - prometheus
+    - role: grafana
+      tags:
+        - grafana

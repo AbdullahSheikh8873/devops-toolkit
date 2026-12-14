@@ -1,0 +1,19 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Scrape the exporter
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9100/metrics
+        return_content: true
+      register: node_exporter_verify_metrics
+      until: node_exporter_verify_metrics['status'] == 200
+      retries: 10
+      delay: 2
+
+    - name: Assert the expected version is running
+      ansible.builtin.assert:
+        that:
+          - node_exporter_verify_metrics['content'] is search('node_exporter_build_info\\{.*version="1\\.10\\.2"')

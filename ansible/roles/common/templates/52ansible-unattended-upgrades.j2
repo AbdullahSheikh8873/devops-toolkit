@@ -1,0 +1,9 @@
+// Managed by Ansible (role: common). Manual changes are overwritten.
+Unattended-Upgrade::Automatic-Reboot "{{ common_unattended_upgrades_automatic_reboot | ternary('true', 'false') }}";
+Unattended-Upgrade::Automatic-Reboot-Time "{{ common_unattended_upgrades_reboot_time }}";
+Unattended-Upgrade::Remove-Unused-Dependencies "true";
+Unattended-Upgrade::Remove-Unused-Kernel-Packages "true";
+{% if common_unattended_upgrades_mail | length > 0 %}
+Unattended-Upgrade::Mail "{{ common_unattended_upgrades_mail }}";
+Unattended-Upgrade::MailReport "only-on-error";
+{% endif %}

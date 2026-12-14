@@ -1,0 +1,20 @@
+---
+# System Python 3 and tooling (3.10 on 22.04, 3.12 on 24.04).
+python_packages:
+  - python3
+  - python3-pip
+  - python3-venv
+  - python3-dev
+  - pipx
+  - build-essential
+
+# Extra interpreters from the deadsnakes PPA, e.g. ["3.13"]. Each gets pythonX.Y, -venv and -dev.
+# The PPA does not publish the release's own default version.
+python_deadsnakes_versions: []
+
+# Virtual environments (PEP 668: never pip-install into the system Python). Each item:
+#   path:     venv directory (required)
+#   packages: pip requirement specifiers (default: none, just the venv)
+#   python:   interpreter used to create it (default python3)
+#   owner:    user that owns it (default root)
+python_virtualenvs: []

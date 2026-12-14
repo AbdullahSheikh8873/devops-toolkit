@@ -1,0 +1,18 @@
+---
+galaxy_info:
+  role_name: grafana
+  namespace: devops_toolkit
+  author: devops-toolkit
+  description: Grafana OSS from the official repository - hardened grafana.ini, provisioned data sources, plugins.
+  license: MIT
+  min_ansible_version: "2.17"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - jammy
+        - noble
+  galaxy_tags:
+    - grafana
+    - monitoring
+    - dashboards
+dependencies: []

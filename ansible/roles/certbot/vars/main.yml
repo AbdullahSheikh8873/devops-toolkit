@@ -1,0 +1,15 @@
+---
+# Internal constants; not meant to be overridden.
+certbot_supported_releases:
+  - jammy
+  - noble
+
+certbot_authenticator_args:
+  webroot:
+    - --webroot
+    - --webroot-path
+    - "{{ certbot_webroot }}"
+  nginx:
+    - --nginx
+  standalone:
+    - --standalone

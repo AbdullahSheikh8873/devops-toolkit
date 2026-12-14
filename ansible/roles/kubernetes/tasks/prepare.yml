@@ -1,0 +1,136 @@
+---
+- name: Load the kernel modules at boot
+  ansible.builtin.copy:
+    content: "{{ kubernetes_kernel_modules | join('\n') }}\n"
+    dest: /etc/modules-load.d/kubernetes.conf
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Load the kernel modules now
+  community.general.modprobe:
+    name: "{{ item }}"
+    state: present
+  loop: "{{ kubernetes_kernel_modules }}"
+  when: not kubernetes_in_container
+
+- name: Set the kernel parameters
+  ansible.posix.sysctl:
+    name: "{{ item.key }}"
+    value: "{{ item.value | string }}"
+    sysctl_file: /etc/sysctl.d/99-kubernetes.conf
+    sysctl_set: "{{ not kubernetes_in_container }}"
+    reload: "{{ not kubernetes_in_container }}"
+    state: present
+  loop: "{{ kubernetes_sysctl_settings | dict2items }}"
+  loop_control:
+    label: "{{ item.key }}"
+
+- name: Turn swap off now
+  ansible.builtin.command: swapoff -a
+  changed_when: true
+  when:
+    - ansible_facts['swaptotal_mb'] | default(0) | int > 0
+    - not kubernetes_in_container
+
+- name: Keep swap off after reboots
+  ansible.builtin.replace:
+    path: /etc/fstab
+    regexp: '^([^#\s]+\s+\S+\s+swap\s+.*)$'
+    replace: '# \1  # disabled by Ansible (kubernetes)'
+
+- name: Refresh the APT cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+  # Safe in check mode too: without a cache a fresh host cannot even be dry-run.
+  check_mode: false
+
+- name: Install containerd and prerequisites
+  ansible.builtin.apt:
+    name:
+      - containerd
+      - ca-certificates
+      - conntrack
+      - socat
+    state: present
+  register: kubernetes_containerd_install
+
+# In check mode on a fresh host containerd is not installed, so its default config cannot be read.
+- name: Configure containerd
+  when: kubernetes_containerd_install is not changed or not ansible_check_mode
+  block:
+    - name: Read the default containerd configuration
+      ansible.builtin.command: containerd config default
+      register: kubernetes_containerd_default
+      changed_when: false
+      check_mode: false
+
+    - name: Create the containerd configuration directory
+      ansible.builtin.file:
+        path: /etc/containerd
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    # kubelet (via kubeadm) uses the systemd cgroup driver; containerd must match.
+    - name: Write the containerd configuration with the systemd cgroup driver
+      ansible.builtin.copy:
+        content: "{{ kubernetes_containerd_default['stdout'] | regex_replace('SystemdCgroup = false', 'SystemdCgroup = true') }}\n"
+        dest: /etc/containerd/config.toml
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Restart containerd
+
+    - name: Enable and start containerd
+      ansible.builtin.systemd_service:
+        name: containerd
+        enabled: true
+        state: started
+
+- name: Install the library deb822_repository needs
+  ansible.builtin.apt:
+    name: python3-debian
+    state: present
+  # Needed even to compute a check-mode diff; a helper library, not part of the managed service.
+  check_mode: false
+
+- name: Add the Kubernetes APT repository
+  ansible.builtin.deb822_repository:
+    name: kubernetes
+    types:
+      - deb
+    uris: "{{ kubernetes_repo_url }}"
+    suites:
+      - /
+    signed_by: "{{ kubernetes_repo_url }}Release.key"
+    state: present
+  register: kubernetes_apt_repo
+
+# In check mode on a fresh host the repository is not really added, so nothing below can be checked.
+- name: Install the Kubernetes packages
+  when: kubernetes_apt_repo is not changed or not ansible_check_mode
+  block:
+    - name: Install kubelet, kubeadm and kubectl
+      ansible.builtin.apt:
+        name: "{{ kubernetes_packages | map('regex_replace', '$', kubernetes_package_suffix) | list }}"
+        state: present
+        update_cache: "{{ kubernetes_apt_repo is changed }}"
+        allow_downgrade: "{{ kubernetes_package_version | length > 0 }}"
+
+    # Cluster upgrades follow the kubeadm upgrade procedure, never a plain `apt upgrade`.
+    - name: Hold the Kubernetes packages
+      ansible.builtin.dpkg_selections:
+        name: "{{ item }}"
+        selection: hold
+      loop: "{{ kubernetes_packages }}"
+
+    - name: Enable kubelet
+      ansible.builtin.systemd_service:
+        name: kubelet
+        enabled: true
+
+- name: Apply pending restarts
+  ansible.builtin.meta: flush_handlers

@@ -1,0 +1,7 @@
+---
+postgresql_users:
+  - name: app
+    password: "{{ vault_postgresql_app_password }}"
+postgresql_databases:
+  - name: app
+    owner: app

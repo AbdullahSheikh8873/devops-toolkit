@@ -1,0 +1,9 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  vars:
+    # Test-only value for a throwaway container; real passwords come from ansible-vault.
+    grafana_admin_password: molecule-test-only
+  roles:
+    - role: grafana

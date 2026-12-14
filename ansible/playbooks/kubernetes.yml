@@ -1,0 +1,13 @@
+---
+# Prepare Kubernetes nodes only (kernel, containerd, kubelet/kubeadm/kubectl). No init / join:
+# build a cluster with playbooks/k8s-cluster.yml.
+#   ansible-playbook playbooks/kubernetes.yml [-e target=<group>]
+- name: Prepare Kubernetes nodes
+  hosts: "{{ target | default('k8s_cluster') }}"
+  become: true
+  roles:
+    - role: kubernetes
+      vars:
+        kubernetes_prepare_only: true
+      tags:
+        - kubernetes

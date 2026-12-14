@@ -1,0 +1,19 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Read the Node.js version
+      ansible.builtin.command: node --version
+      register: nodejs_verify_node
+      changed_when: false
+
+    - name: Assert the expected major version
+      ansible.builtin.assert:
+        that:
+          - nodejs_verify_node['stdout'] is match('v24\\.')
+
+    - name: Run the global package
+      ansible.builtin.command: pm2 --version
+      changed_when: false

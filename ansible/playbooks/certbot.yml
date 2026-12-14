@@ -1,0 +1,11 @@
+---
+# Let's Encrypt certificates with certbot.
+#   make role ROLE=certbot [TARGET=<group>]
+#   ansible-playbook playbooks/certbot.yml [-e target=<group>]
+- name: Let's Encrypt certificates with certbot
+  hosts: "{{ target | default('web') }}"
+  become: true
+  roles:
+    - role: certbot
+      tags:
+        - certbot

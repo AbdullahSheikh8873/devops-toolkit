@@ -1,0 +1,57 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Test the configuration
+      ansible.builtin.command: nginx -t
+      changed_when: false
+
+    - name: Fetch the static site
+      ansible.builtin.uri:
+        url: http://127.0.0.1/
+        headers:
+          Host: static.test
+        return_content: true
+      register: nginx_verify_static
+
+    - name: Assert the static site and security headers are served
+      ansible.builtin.assert:
+        that:
+          - "'molecule static site' in nginx_verify_static['content']"
+          - nginx_verify_static['x_content_type_options'] == 'nosniff'
+
+    - name: Fetch the HTTPS site over HTTP
+      ansible.builtin.uri:
+        url: http://127.0.0.1/
+        headers:
+          Host: secure.test
+        follow_redirects: none
+        status_code: 301
+      register: nginx_verify_redirect
+
+    - name: Fetch the HTTPS site
+      ansible.builtin.uri:
+        url: https://127.0.0.1/
+        headers:
+          Host: secure.test
+        validate_certs: false
+        return_content: true
+      register: nginx_verify_https
+
+    - name: Assert the redirect and HSTS
+      ansible.builtin.assert:
+        that:
+          - nginx_verify_redirect['location'] == 'https://secure.test/'
+          - "'max-age=31536000' in nginx_verify_https['strict_transport_security']"
+
+    - name: Stat the default site
+      ansible.builtin.stat:
+        path: /etc/nginx/sites-enabled/default
+      register: nginx_verify_default_site
+
+    - name: Assert the default site is removed
+      ansible.builtin.assert:
+        that:
+          - not nginx_verify_default_site['stat']['exists']

@@ -1,0 +1,35 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Log in as the application user over TCP
+      ansible.builtin.command:
+        argv:
+          - mysql
+          - --host=127.0.0.1
+          - --user=app
+          - --batch
+          - --skip-column-names
+          - --execute=SELECT DATABASE() FROM DUAL; SHOW DATABASES;
+          - app
+      environment:
+        MYSQL_PWD: molecule-test-only
+      register: mysql_verify_mysql
+      changed_when: false
+
+    - name: Assert the database is visible to the user
+      ansible.builtin.assert:
+        that:
+          - "'app' in mysql_verify_mysql['stdout_lines']"
+
+    - name: Read the effective buffer pool size
+      ansible.builtin.command: mysql --batch --skip-column-names --execute="SELECT @@innodb_buffer_pool_size"
+      register: mysql_verify_pool
+      changed_when: false
+
+    - name: Assert the tuning drop-in is active
+      ansible.builtin.assert:
+        that:
+          - mysql_verify_pool['stdout'] | int == 268435456

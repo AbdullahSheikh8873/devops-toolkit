@@ -1,0 +1,18 @@
+---
+galaxy_info:
+  role_name: fail2ban
+  namespace: devops_toolkit
+  author: devops-toolkit
+  description: Install fail2ban and ban brute-force sources (sshd jail on the systemd journal, extra jails).
+  license: MIT
+  min_ansible_version: "2.17"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - jammy
+        - noble
+  galaxy_tags:
+    - fail2ban
+    - security
+    - ssh
+dependencies: []

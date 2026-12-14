@@ -1,0 +1,11 @@
+---
+# Node.js LTS from NodeSource.
+#   make role ROLE=nodejs [TARGET=<group>]
+#   ansible-playbook playbooks/nodejs.yml [-e target=<group>]
+- name: Node.js LTS from NodeSource
+  hosts: "{{ target | default('nodejs') }}"
+  become: true
+  roles:
+    - role: nodejs
+      tags:
+        - nodejs

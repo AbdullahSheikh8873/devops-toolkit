@@ -51,4 +51,7 @@ repos:
         language_version: python3
         files: ^ansible/
         always_run: false
-        args: [ansible/]
+        # Run inside ansible/ so ansible/.ansible-lint (production profile, strict, offline) applies.
+        # Collections come from `make -C ansible install`.
+        entry: bash -c 'cd ansible && ansible-lint'
+        pass_filenames: false

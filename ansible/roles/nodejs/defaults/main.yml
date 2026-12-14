@@ -1,0 +1,10 @@
+---
+# Node.js major version from NodeSource (24 = Active LTS in 2026).
+nodejs_major_version: "24"
+
+# NodeSource repository and signing key.
+nodejs_repo_url_base: https://deb.nodesource.com
+nodejs_repo_key_url: https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key
+
+# Global npm packages. Each item: name, version (optional, default latest at install time).
+nodejs_npm_global_packages: []

@@ -1,0 +1,33 @@
+---
+# Worker settings.
+nginx_worker_processes: auto
+nginx_worker_connections: 1024
+
+# HTTP settings.
+nginx_client_max_body_size: 16m
+nginx_keepalive_timeout: 65
+nginx_server_tokens: false
+nginx_gzip_enabled: true
+nginx_ssl_protocols: TLSv1.2 TLSv1.3
+
+# Add X-Frame-Options, X-Content-Type-Options and Referrer-Policy to every site (HSTS on HTTPS sites).
+nginx_security_headers_enabled: true
+
+# Remove Ubuntu's "Welcome to nginx" default site.
+nginx_remove_default_site: true
+
+# Directory served at /.well-known/acme-challenge/ on every site (certbot webroot). Empty = off.
+nginx_acme_webroot: /var/www/letsencrypt
+
+# Virtual hosts. Each item:
+#   name:                 file name in sites-available (required)
+#   server_name:          server_name value (required)
+#   listen:               HTTP port (default 80)
+#   default_server:       true = default_server on the listen directives
+#   root:                 serve static files from this directory, or
+#   proxy_pass:           reverse-proxy to this upstream URL (WebSocket-ready)
+#   ssl_certificate:      certificate path; enables HTTPS on 443 and an HTTP->HTTPS redirect
+#   ssl_certificate_key:  key path (required with ssl_certificate)
+#   extra:                raw nginx directives added inside the server block
+#   state:                present (default) | absent
+nginx_sites: []

@@ -1,0 +1,28 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Wait for Prometheus to be ready
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9090/-/ready
+      register: prometheus_verify_ready
+      until: prometheus_verify_ready['status'] == 200
+      retries: 15
+      delay: 2
+
+    - name: Read the loaded rules
+      ansible.builtin.uri:
+        url: http://127.0.0.1:9090/api/v1/rules
+        return_content: true
+      register: prometheus_verify_rules
+
+    - name: Assert the alert rules are loaded
+      ansible.builtin.assert:
+        that:
+          - "'InstanceDown' in prometheus_verify_rules['content']"
+
+    - name: Check the configuration with promtool
+      ansible.builtin.command: promtool check config /etc/prometheus/prometheus.yml
+      changed_when: false

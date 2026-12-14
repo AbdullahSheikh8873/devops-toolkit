@@ -1,0 +1,22 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Fetch the login page
+      ansible.builtin.uri:
+        url: http://127.0.0.1:8080/login
+        status_code:
+          - 200
+          - 403
+
+    - name: Stat the initial admin password
+      ansible.builtin.stat:
+        path: /var/lib/jenkins/secrets/initialAdminPassword
+      register: jenkins_verify_password
+
+    - name: Assert the setup wizard password exists
+      ansible.builtin.assert:
+        that:
+          - jenkins_verify_password['stat']['exists']

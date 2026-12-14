@@ -1,0 +1,57 @@
+---
+# Docker-based test on Ubuntu 22.04 and 24.04, systemd as PID 1 (image: Dockerfile.j2).
+#   cd roles/users && molecule test        (or from ansible/: make molecule ROLE=users)
+# The sequence runs a check-mode pass on a fresh container before converge and an idempotence pass after it.
+dependency:
+  name: galaxy
+  # Collections come from ansible/requirements.yml (make install).
+  enabled: false
+driver:
+  name: docker
+platforms:
+  - name: users-ubuntu2204
+    image: ubuntu:22.04
+    dockerfile: Dockerfile.j2
+    pre_build_image: false
+    command: /lib/systemd/systemd
+    cgroupns_mode: host
+    privileged: false
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    tmpfs:
+      - /run
+      - /run/lock
+  - name: users-ubuntu2404
+    image: ubuntu:24.04
+    dockerfile: Dockerfile.j2
+    pre_build_image: false
+    command: /lib/systemd/systemd
+    cgroupns_mode: host
+    privileged: false
+    volumes:
+      - /sys/fs/cgroup:/sys/fs/cgroup:rw
+    tmpfs:
+      - /run
+      - /run/lock
+provisioner:
+  name: ansible
+  env:
+    # The role under test lives in ansible/roles/, next to this role's directory.
+    ANSIBLE_ROLES_PATH: ${MOLECULE_PROJECT_DIRECTORY}/..
+  config_options:
+    defaults:
+      callback_result_format: yaml
+      interpreter_python: auto_silent
+verifier:
+  name: ansible
+scenario:
+  test_sequence:
+    - dependency
+    - destroy
+    - syntax
+    - create
+    - check
+    - converge
+    - idempotence
+    - verify
+    - destroy

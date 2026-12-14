@@ -1,0 +1,16 @@
+---
+# Internal constants; not meant to be overridden.
+grafana_supported_releases:
+  - jammy
+  - noble
+
+grafana_ini_settings:
+  - { section: server, option: http_addr, value: "{{ grafana_http_addr }}" }
+  - { section: server, option: http_port, value: "{{ grafana_http_port }}" }
+  - { section: server, option: domain, value: "{{ grafana_domain }}" }
+  - { section: server, option: root_url, value: "{{ grafana_root_url }}" }
+  - { section: security, option: admin_user, value: "{{ grafana_admin_user }}" }
+  - { section: security, option: disable_gravatar, value: "true" }
+  - { section: users, option: allow_sign_up, value: "{{ grafana_allow_sign_up | string | lower }}" }
+  - { section: auth.anonymous, option: enabled, value: "{{ grafana_anonymous_enabled | string | lower }}" }
+  - { section: analytics, option: reporting_enabled, value: "{{ grafana_reporting_enabled | string | lower }}" }

@@ -1,0 +1,11 @@
+---
+# true = create and activate a swap file; false = deactivate and delete it.
+swap_enabled: true
+
+# Swap file path and size in MiB. Changing the size recreates the file.
+swap_file_path: /swapfile
+swap_file_size_mb: 1024
+
+# Kernel tuning: how eagerly the kernel swaps (0-200) and reclaims inode/dentry caches.
+swap_swappiness: 10
+swap_vfs_cache_pressure: 50

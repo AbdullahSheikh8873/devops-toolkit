@@ -1,0 +1,21 @@
+---
+nginx_sites:
+  - name: app
+    server_name: app.dev.example.com
+    listen: 80
+    proxy_pass: http://127.0.0.1:3000
+
+# Issue certificates only once DNS points at the host.
+certbot_email: ops@example.com
+certbot_staging: true
+certbot_certificates: []
+#  - name: app
+#    domains: [app.dev.example.com]
+
+firewall_rules:
+  - port: "80"
+    proto: tcp
+    comment: HTTP
+  - port: "443"
+    proto: tcp
+    comment: HTTPS

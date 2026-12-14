@@ -1,0 +1,45 @@
+---
+# kubeadm cluster: the first host of k8s_control_plane runs `kubeadm init`, then every host of
+# k8s_workers joins with the command the control plane created (passed between plays via hostvars).
+#   ansible-playbook playbooks/k8s-cluster.yml
+- name: Initialise the Kubernetes control plane
+  hosts: k8s_control_plane[0]
+  become: true
+  roles:
+    - role: kubernetes
+      vars:
+        kubernetes_node_role: control_plane
+      tags:
+        - kubernetes
+
+- name: Join the Kubernetes workers
+  hosts: k8s_workers
+  become: true
+  vars:
+    kubernetes_node_role: worker
+    kubernetes_join_command: "{{ hostvars[groups['k8s_control_plane'][0]]['kubernetes_join_command'] | default('') }}"
+  roles:
+    - role: kubernetes
+      tags:
+        - kubernetes
+
+- name: Check the cluster
+  hosts: k8s_control_plane[0]
+  become: true
+  gather_facts: false
+  tasks:
+    - name: Wait until every node is Ready
+      ansible.builtin.command:
+        argv:
+          - kubectl
+          - --kubeconfig
+          - /etc/kubernetes/admin.conf
+          - wait
+          - --for=condition=Ready
+          - nodes
+          - --all
+          - --timeout=300s
+      changed_when: false
+      when: not ansible_check_mode
+      tags:
+        - kubernetes

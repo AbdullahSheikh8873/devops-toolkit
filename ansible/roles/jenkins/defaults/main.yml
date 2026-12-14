@@ -1,0 +1,24 @@
+---
+# Jenkins LTS APT repository and its signing key (rotated every 3 years; the 2026 key is valid until 2028-12).
+jenkins_repo_url: https://pkg.jenkins.io/debian-stable
+jenkins_repo_key_url: https://pkg.jenkins.io/debian-stable/jenkins.io-2026.key
+
+# Pin a version (`apt-cache madison jenkins`), e.g. "2.541.1". Empty = latest LTS at install time.
+jenkins_version: ""
+
+# Java runtime. Current Jenkins LTS needs Java 21 (or 17 for older lines).
+jenkins_java_package: openjdk-21-jre-headless
+
+# Listener. Put nginx (TLS) in front and bind to 127.0.0.1 in production.
+jenkins_http_port: 8080
+jenkins_listen_address: 0.0.0.0
+
+# JVM options for the controller.
+jenkins_java_opts: -Djava.awt.headless=true -Xmx1g
+
+# Jenkins home directory (keep the package default unless you move it to a data disk).
+jenkins_home: /var/lib/jenkins
+
+# Wait until the UI answers before the role ends.
+jenkins_wait_for_startup: true
+jenkins_startup_timeout: 300

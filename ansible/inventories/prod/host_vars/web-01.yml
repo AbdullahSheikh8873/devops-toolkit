@@ -1,0 +1,3 @@
+---
+# Host-specific overrides win over group_vars. Example:
+common_hostname: web-01

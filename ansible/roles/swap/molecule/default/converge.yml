@@ -1,0 +1,9 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  vars:
+    swap_file_path: /swapfile-molecule
+    swap_file_size_mb: 64
+  roles:
+    - role: swap

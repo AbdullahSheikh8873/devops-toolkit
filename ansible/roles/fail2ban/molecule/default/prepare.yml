@@ -1,0 +1,12 @@
+---
+# Test fixture: sshd, whose journal the sshd jail reads.
+- name: Prepare
+  hosts: all
+  become: true
+  tasks:
+    - name: Install the OpenSSH server
+      ansible.builtin.apt:
+        name: openssh-server
+        state: present
+        update_cache: true
+        cache_valid_time: 3600

@@ -1,0 +1,36 @@
+# Managed by Ansible (role: prometheus). Manual changes are overwritten.
+global:
+  scrape_interval: {{ prometheus_scrape_interval }}
+  evaluation_interval: {{ prometheus_evaluation_interval }}
+{% if prometheus_external_labels | length > 0 %}
+  external_labels: {{ prometheus_external_labels | to_json }}
+{% endif %}
+
+rule_files:
+  - {{ prometheus_config_dir }}/rules/*.yml
+{% if prometheus_alertmanager_targets | length > 0 %}
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: {{ prometheus_alertmanager_targets | to_json }}
+{% endif %}
+
+scrape_configs:
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:{{ prometheus_port }}"]
+
+  - job_name: node
+    static_configs:
+{% for host in groups[prometheus_node_exporter_group] | default([]) %}
+      - targets: ["{{ hostvars[host]['ansible_host'] | default(host) }}:{{ prometheus_node_exporter_port }}"]
+        labels:
+          instance: "{{ host }}"
+{% else %}
+      - targets: []
+{% endfor %}
+{% if prometheus_scrape_configs | length > 0 %}
+
+{{ prometheus_scrape_configs | to_nice_yaml(indent=2, width=1000) | indent(2, first=true) }}
+{% endif %}

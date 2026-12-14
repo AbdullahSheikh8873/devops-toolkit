@@ -1,0 +1,32 @@
+---
+- name: Assert the target is a supported Ubuntu release
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] | default('') == 'Ubuntu'
+      - ansible_facts['distribution_release'] | default('') in kubernetes_supported_releases
+    fail_msg: >-
+      The kubernetes role supports Ubuntu 22.04 (jammy) and 24.04 (noble) only, found
+      {{ ansible_facts['distribution'] | default('unknown') }} {{ ansible_facts['distribution_version'] | default('') }}.
+    quiet: true
+
+- name: Assert the node role is valid
+  ansible.builtin.assert:
+    that:
+      - kubernetes_node_role in kubernetes_node_roles
+    fail_msg: "kubernetes_node_role must be one of {{ kubernetes_node_roles }}."
+    quiet: true
+
+- name: Prepare the node
+  ansible.builtin.import_tasks: prepare.yml
+
+- name: Initialise the control plane
+  ansible.builtin.import_tasks: control_plane.yml
+  when:
+    - kubernetes_node_role == 'control_plane'
+    - not kubernetes_prepare_only
+
+- name: Join the worker
+  ansible.builtin.import_tasks: worker.yml
+  when:
+    - kubernetes_node_role == 'worker'
+    - not kubernetes_prepare_only

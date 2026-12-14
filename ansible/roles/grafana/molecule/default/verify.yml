@@ -1,0 +1,19 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Query the data sources as admin
+      ansible.builtin.uri:
+        url: http://127.0.0.1:3000/api/datasources
+        url_username: admin
+        url_password: molecule-test-only
+        force_basic_auth: true
+        return_content: true
+      register: grafana_verify_datasources
+
+    - name: Assert Prometheus is provisioned
+      ansible.builtin.assert:
+        that:
+          - grafana_verify_datasources['json'] | selectattr('name', 'equalto', 'Prometheus') | list | length == 1

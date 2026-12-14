@@ -1,0 +1,21 @@
+---
+# Install with:  make install   (ansible-galaxy collection install -r requirements.yml)
+collections:
+  - name: ansible.posix
+    version: ">=2.0.0"
+  - name: community.general
+    version: ">=10.0.0"
+  - name: community.docker
+    version: ">=4.0.0"
+  # MySQL modules moved from community.mysql to ansible.mysql (community.mysql 5.x only redirects).
+  - name: ansible.mysql
+    version: ">=5.0.0"
+  - name: community.postgresql
+    version: ">=3.6.0"
+  - name: kubernetes.core
+    version: ">=5.0.0"
+  # Dynamic inventories (inventories/aws_ec2.yml, inventories/azure_rm.yml).
+  - name: amazon.aws
+    version: ">=9.0.0"
+  - name: azure.azcollection
+    version: ">=3.0.0"

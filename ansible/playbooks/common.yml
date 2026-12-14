@@ -1,0 +1,11 @@
+---
+# Baseline packages, unattended upgrades, journald and sysctl.
+#   make role ROLE=common [TARGET=<group>]
+#   ansible-playbook playbooks/common.yml [-e target=<group>]
+- name: Baseline packages, unattended upgrades, journald and sysctl
+  hosts: "{{ target | default('all') }}"
+  become: true
+  roles:
+    - role: common
+      tags:
+        - common

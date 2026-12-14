@@ -1,0 +1,22 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Inspect the swap file
+      ansible.builtin.stat:
+        path: /swapfile-molecule
+      register: swap_verify_swapfile
+
+    - name: Read fstab
+      ansible.builtin.slurp:
+        src: /etc/fstab
+      register: swap_verify_fstab
+
+    - name: Assert size, mode and fstab entry
+      ansible.builtin.assert:
+        that:
+          - swap_verify_swapfile['stat']['size'] == 64 * 1024 * 1024
+          - swap_verify_swapfile['stat']['mode'] == '0600'
+          - "'/swapfile-molecule none swap sw' in (swap_verify_fstab['content'] | b64decode)"

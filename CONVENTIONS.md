@@ -370,7 +370,102 @@ tflint --config "$(git rev-parse --show-toplevel)/.tflint.hcl"
 | `scripts/tfdocs.py` | — | README Inputs/Outputs when terraform-docs is not installed: `python3 scripts/tfdocs.py <folder>...` |
 | pre-commit | `.pre-commit-config.yaml` | local hooks |
 | Checkov | `.pre-commit-config.yaml` | static security scan |
-| ansible-lint | `.pre-commit-config.yaml`, CI | Ansible (Phase 7) |
+| ansible-lint | `ansible/.ansible-lint`, `.pre-commit-config.yaml`, CI | Ansible (Phase 7) |
+| Molecule (+ docker driver) | `ansible/roles/<role>/molecule/default/` | Ansible role tests, CI |
 | GitHub Actions | `.github/workflows/*.yml` | CI, validation only |
 
 Sections for Ansible (Phase 7) and Monitoring (Phase 8) rules are appended below by those phases.
+
+---
+
+## 7. Ansible rules
+
+`ansible/` is one Ansible project: a DevOps engineer copies a role (or the whole folder) and runs it.
+
+### 7.1 Versions and tooling
+
+| Component | Version | Notes |
+|---|---|---|
+| ansible-core | `>= 2.17` | Tested with 2.21. `min_ansible_version: "2.17"` in every role's meta |
+| ansible-lint | `>= 26` | `profile: production`, `strict: true`, `offline: true` (`ansible/.ansible-lint`) |
+| Molecule | `>= 26` + `molecule-plugins[docker]` | Docker driver, Ubuntu 22.04 + 24.04 platforms |
+| Collections | `ansible/requirements.yml` | Minimum versions with `>=`. Installed by `make install` into `~/.ansible/collections`, never committed. MySQL modules come from `ansible.mysql` (community.mysql 5.x only redirects there) |
+
+### 7.2 Layout
+
+```text
+ansible/
+├── ansible.cfg  requirements.yml  Makefile  .ansible-lint  README.md
+├── inventories/<env>/hosts.yml, group_vars/all.yml, group_vars/all/vault.yml.example, group_vars/<group>.yml, host_vars/
+├── inventories/aws_ec2.yml  inventories/azure_rm.yml     # dynamic, groups from tags Role / Environment
+├── playbooks/<role-name>.yml + site, bootstrap, k8s-cluster, monitoring, update-servers
+└── roles/<role_name>/  defaults/ vars/ tasks/ handlers/ templates/ files/ meta/ molecule/default/ README.md
+```
+
+- Role names are snake_case (`ssh_hardening`, `node_exporter`): ansible-lint's `role-name` rule rejects hyphens.
+  Playbook file names are kebab-case (`ssh-hardening.yml`), one per role.
+- Inventory group names are snake_case and equal to the `Role` tag value used by the dynamic inventories
+  (`web`, `docker_hosts`, `k8s_control_plane`, ...).
+- `ansible.cfg` is ignored in world-writable directories (WSL `/mnt/*`): the Makefile exports `ANSIBLE_CONFIG`.
+
+### 7.3 Role standards
+
+- **Self-contained**: `dependencies: []` in `meta/main.yml`. A role never includes another role; playbooks combine them.
+- **Ubuntu 22.04 / 24.04 only**: the first task asserts `ansible_facts['distribution'] == 'Ubuntu'` and the release
+  (`jammy`, `noble`) and fails with a clear message otherwise. `meta/main.yml` lists exactly those platforms.
+- **FQCN everywhere** (`ansible.builtin.apt`, `community.general.ufw`), including `import_tasks`, `meta` and handlers.
+- **Facts via `ansible_facts['name']`**, never the injected `ansible_<name>` variables (deprecated in ansible-core 2.20).
+- **Variables**: every user-facing variable is in `defaults/main.yml` with a comment above it and the `<role_name>_`
+  prefix (also for `register` and `set_fact`, including Molecule playbooks). Internal constants (supported releases,
+  architecture maps, computed values) go in `vars/main.yml` under the same prefix.
+- **Idempotent**: a second run reports `changed=0` (Molecule's idempotence step enforces it). `command` / `shell` always
+  have `creates`, `removes` or `changed_when`; read-only commands use `changed_when: false` and `check_mode: false`.
+- **Handlers for restarts**, notified only on change. Config files are validated before they can restart a service
+  (`validate:` on the template, or a validation handler that `listen`s on the same topic before the restart handler:
+  `sshd -t`, `nginx -t`, `promtool check`, `fail2ban-client --test`, `visudo -cf`, `dockerd --validate`).
+- **Check-mode friendly**: `--check --diff` works on configured and on fresh hosts (Molecule runs a check pass on a
+  fresh container before converging). The APT cache refresh and the `python3-debian` helper that
+  `deb822_repository` needs run with `check_mode: false` (fresh cloud images have no package lists). Everything that
+  needs a package, repository, directory or download created earlier in the same run sits in a block with
+  `when: <result> is not changed or not ansible_check_mode` (`<result>` = the registered install / repository /
+  download task), so a dry run on a fresh host stops cleanly where the real run would install. No `ignore_errors`.
+- **Third-party APT repositories** use `ansible.builtin.deb822_repository` with `signed_by` (never `apt-key`); the
+  package install refreshes the cache only when the repository changed.
+- **Downloaded binaries** are verified with `get_url` `checksum: sha256:<release sha256sums URL>` and unpacked into a
+  versioned directory, so a version bump is a clean upgrade.
+- **Containers**: kernel-level work (sysctl apply, swapon, modprobe, time daemons) is skipped when
+  `ansible_facts['virtualization_type']` is a container type, so the role can be tested with Molecule.
+- **Files**: `owner`, `group` and a quoted octal `mode` (`"0644"`) on every file, template and copy task. Managed files
+  start with a `Managed by Ansible (role: <name>)` comment.
+- **Tags**: every role application in every playbook is tagged with the role name.
+- **README.md** per role: what it does, variables table, example, notes (tags, caveats).
+
+### 7.4 Playbooks
+
+- One playbook per role: `hosts: "{{ target | default('<group>') }}"`, `become: true` at play level, role tagged.
+- `site.yml` (full stack by group, imports the others), `bootstrap.yml` (common, users, ssh_hardening, firewall),
+  `k8s-cluster.yml` (control plane, then workers, join command passed through `hostvars`), `monitoring.yml`,
+  `update-servers.yml` (`serial`, `max_fail_percentage: 0`, reboot only when `/var/run/reboot-required` exists).
+- Every play and task has a name starting with an uppercase letter; Jinja only at the end of a name.
+
+### 7.5 Secrets
+
+- Secrets live **only** in `inventories/<env>/group_vars/all/vault.yml`, encrypted with ansible-vault. Real vault files
+  and vault password files are gitignored; `vault.yml.example` holds placeholders (`CHANGE_ME`).
+- Vault variables are prefixed `vault_` and referenced from plain group vars (`password: "{{ vault_mysql_app_password }}"`).
+- No default passwords in roles: a role that needs one asserts it is set. Tasks that handle secrets use `no_log: true`.
+- Molecule scenarios may use throwaway test values, marked with a `Test-only value` comment.
+- Security defaults mirror section 2.8: SSH key-only, SSH sources are an explicit CIDR list, firewall default-deny,
+  services bind to localhost unless a variable opens them.
+
+### 7.6 Validation (end of every phase that touches `ansible/`)
+
+```bash
+cd ansible
+make install                  # collections from requirements.yml
+make lint                     # ansible-lint (production profile, strict) + ansible-playbook --syntax-check on every playbook
+make molecule ROLE=<role>     # Docker: syntax, create, check mode, converge, idempotence, verify, destroy
+```
+
+- Fix **every** lint and syntax error. Never run playbooks against real hosts during validation.
+- CI (`.github/workflows/ansible-ci.yml`) runs `ansible-lint`, the syntax checks and Molecule for a set of roles on every change under `ansible/`.

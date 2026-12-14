@@ -1,0 +1,7 @@
+---
+# Template for the encrypted vault. Never commit the real file (vault.yml is gitignored).
+#   cp vault.yml.example vault.yml && ansible-vault encrypt vault.yml
+# Use a different vault password per environment:  --vault-id prod@~/.vault_pass_prod
+vault_grafana_admin_password: "CHANGE_ME"
+vault_mysql_app_password: "CHANGE_ME"
+vault_postgresql_app_password: "CHANGE_ME"

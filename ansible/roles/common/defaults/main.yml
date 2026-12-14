@@ -1,0 +1,54 @@
+---
+# Packages installed on every host.
+common_packages:
+  - ca-certificates
+  - curl
+  - gnupg
+  - htop
+  - jq
+  - less
+  - lsof
+  - python3-apt
+  - rsync
+  - tar
+  - tmux
+  - tzdata
+  - unzip
+  - vim
+  - wget
+
+# Extra packages for a group or host; appended to common_packages.
+common_extra_packages: []
+
+# Packages purged when present (e.g. [snapd]).
+common_removed_packages: []
+
+# Seconds an APT cache stays valid before the role refreshes it.
+common_apt_cache_valid_time: 3600
+
+# Run a full `apt dist-upgrade` in this role. Prefer playbooks/update-servers.yml (rolling, reboots).
+common_apt_upgrade: false
+
+# Hostname to set. Empty = leave the current hostname.
+common_hostname: ""
+
+# Install unattended-upgrades and apply security updates daily.
+common_unattended_upgrades_enabled: true
+
+# Let unattended-upgrades reboot the host when an update needs it, at the time below.
+common_unattended_upgrades_automatic_reboot: false
+common_unattended_upgrades_reboot_time: "03:30"
+
+# Mail address for unattended-upgrades reports. Empty = no mail.
+common_unattended_upgrades_mail: ""
+
+# systemd-journald limits: total disk use and how long entries are kept.
+common_journald_system_max_use: 500M
+common_journald_max_retention: 1month
+
+# Kernel parameters written to /etc/sysctl.d/60-ansible-common.conf.
+common_sysctl_settings:
+  fs.inotify.max_user_watches: 524288
+  net.core.somaxconn: 1024
+  net.ipv4.tcp_syncookies: 1
+  kernel.kptr_restrict: 2

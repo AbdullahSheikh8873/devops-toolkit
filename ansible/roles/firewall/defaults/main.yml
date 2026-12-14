@@ -1,0 +1,27 @@
+---
+# Turn ufw on. false = rules are written but the firewall stays (or is put) inactive.
+firewall_enabled: true
+
+# Default policies: deny | allow | reject
+firewall_default_incoming: deny
+firewall_default_outgoing: allow
+firewall_default_routed: deny
+
+# off | low | medium | high | full
+firewall_logging: low
+
+# SSH port and the CIDRs allowed to reach it. REQUIRED: the role fails when the list is empty,
+# so that enabling the firewall never locks you out by accident.
+firewall_ssh_port: 22
+firewall_ssh_allowed_cidrs: []
+
+# allow = plain allow; limit = ufw rate limiting (6 connections / 30 s per source IP).
+firewall_ssh_rule: allow
+
+# Extra rules. Each item:
+#   port:    "80" or "8000:8100" (required)
+#   proto:   tcp | udp | any (default tcp)
+#   from:    source CIDR (default any)
+#   rule:    allow | deny | limit | reject (default allow)
+#   comment: free text
+firewall_rules: []

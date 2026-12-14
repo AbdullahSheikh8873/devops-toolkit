@@ -1,0 +1,15 @@
+---
+# Internal constants; not meant to be overridden.
+postgresql_supported_releases:
+  - jammy
+  - noble
+
+postgresql_distro_versions:
+  jammy: "14"
+  noble: "16"
+
+postgresql_effective_version: >-
+  {{ postgresql_version | string if postgresql_version | string | length > 0
+     else postgresql_distro_versions[ansible_facts['distribution_release']] }}
+
+postgresql_config_dir: "/etc/postgresql/{{ postgresql_effective_version }}/main"

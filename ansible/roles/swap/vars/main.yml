@@ -1,0 +1,12 @@
+---
+# Internal constants; not meant to be overridden.
+swap_supported_releases:
+  - jammy
+  - noble
+
+# Containers cannot activate swap or change kernel parameters: the file is created but not activated.
+swap_in_container: >-
+  {{ ansible_facts['virtualization_role'] | default('') == 'guest'
+     and ansible_facts['virtualization_type'] | default('') in ['docker', 'podman', 'container', 'containerd'] }}
+
+swap_file_size_bytes: "{{ swap_file_size_mb | int * 1024 * 1024 }}"

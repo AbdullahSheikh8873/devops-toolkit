@@ -1,0 +1,5 @@
+---
+# Internal constants; not meant to be overridden.
+firewall_supported_releases:
+  - jammy
+  - noble

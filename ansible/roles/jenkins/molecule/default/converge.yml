@@ -1,0 +1,8 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  vars:
+    jenkins_java_opts: -Djava.awt.headless=true -Xmx512m
+  roles:
+    - role: jenkins

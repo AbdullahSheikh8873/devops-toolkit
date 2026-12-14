@@ -1,0 +1,11 @@
+---
+# Hardened OpenSSH configuration.
+#   make role ROLE=ssh_hardening [TARGET=<group>]
+#   ansible-playbook playbooks/ssh-hardening.yml [-e target=<group>]
+- name: Hardened OpenSSH configuration
+  hosts: "{{ target | default('all') }}"
+  become: true
+  roles:
+    - role: ssh_hardening
+      tags:
+        - ssh_hardening

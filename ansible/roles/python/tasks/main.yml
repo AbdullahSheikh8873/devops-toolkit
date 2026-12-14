@@ -1,0 +1,54 @@
+---
+- name: Assert the target is a supported Ubuntu release
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] | default('') == 'Ubuntu'
+      - ansible_facts['distribution_release'] | default('') in python_supported_releases
+    fail_msg: >-
+      The python role supports Ubuntu 22.04 (jammy) and 24.04 (noble) only, found
+      {{ ansible_facts['distribution'] | default('unknown') }} {{ ansible_facts['distribution_version'] | default('') }}.
+    quiet: true
+
+- name: Refresh the APT cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+  # Safe in check mode too: without a cache a fresh host cannot even be dry-run.
+  check_mode: false
+
+- name: Install Python and tooling
+  ansible.builtin.apt:
+    name: "{{ python_packages }}"
+    state: present
+  register: python_install
+
+- name: Add the deadsnakes PPA
+  ansible.builtin.apt_repository:
+    repo: ppa:deadsnakes/ppa
+    state: present
+    update_cache: true
+  register: python_deadsnakes_repo
+  when: python_deadsnakes_versions | length > 0
+
+# In check mode on a fresh host the PPA is not really added, so its packages cannot be checked.
+- name: Install extra interpreters
+  ansible.builtin.apt:
+    name: "{{ python_deadsnakes_versions | product(['', '-venv', '-dev']) | map('join') | map('regex_replace', '^', 'python') | list }}"
+    state: present
+  when:
+    - python_deadsnakes_versions | length > 0
+    - python_deadsnakes_repo is not changed or not ansible_check_mode
+
+# In check mode on a fresh host python3-venv / pip are not installed yet.
+- name: Create virtual environments
+  when: python_install is not changed or not ansible_check_mode
+  ansible.builtin.pip:
+    name: "{{ item['packages'] | default(['pip']) }}"
+    virtualenv: "{{ item['path'] }}"
+    virtualenv_command: "{{ item['python'] | default('python3') }} -m venv"
+    state: present
+  loop: "{{ python_virtualenvs }}"
+  loop_control:
+    label: "{{ item['path'] }}"
+  become: true
+  become_user: "{{ item['owner'] | default('root') }}"

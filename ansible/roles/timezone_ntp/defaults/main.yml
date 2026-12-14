@@ -1,0 +1,21 @@
+---
+# IANA time zone. Servers usually stay on UTC.
+timezone_ntp_timezone: Etc/UTC
+
+# chrony (default: robust, can serve time) or timesyncd (systemd-timesyncd, client only).
+timezone_ntp_service: chrony
+
+# Time sources. Cloud VMs should use the provider's source first:
+#   AWS: 169.254.169.123 (Amazon Time Sync)   Azure / GCP: metadata.google.internal / PTP
+timezone_ntp_servers: []
+timezone_ntp_pools:
+  - ntp.ubuntu.com
+  - 0.ubuntu.pool.ntp.org
+  - 1.ubuntu.pool.ntp.org
+  - 2.ubuntu.pool.ntp.org
+
+# chrony only: step the clock when it is off by more than 1 s during the first 3 updates.
+timezone_ntp_makestep: "1.0 3"
+
+# chrony only: networks allowed to use this host as their NTP server. Empty = client only.
+timezone_ntp_allow: []

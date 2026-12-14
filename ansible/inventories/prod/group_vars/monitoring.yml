@@ -1,0 +1,4 @@
+---
+grafana_admin_password: "{{ vault_grafana_admin_password }}"
+prometheus_node_exporter_group: all
+prometheus_retention_time: 30d

@@ -1,0 +1,11 @@
+---
+# Swap file.
+#   make role ROLE=swap [TARGET=<group>]
+#   ansible-playbook playbooks/swap.yml [-e target=<group>]
+- name: Swap file
+  hosts: "{{ target | default('swap') }}"
+  become: true
+  roles:
+    - role: swap
+      tags:
+        - swap

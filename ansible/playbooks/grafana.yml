@@ -1,0 +1,11 @@
+---
+# Grafana OSS.
+#   make role ROLE=grafana [TARGET=<group>]
+#   ansible-playbook playbooks/grafana.yml [-e target=<group>]
+- name: Grafana OSS
+  hosts: "{{ target | default('monitoring') }}"
+  become: true
+  roles:
+    - role: grafana
+      tags:
+        - grafana

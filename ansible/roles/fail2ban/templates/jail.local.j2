@@ -1,0 +1,20 @@
+# Managed by Ansible (role: fail2ban). Manual changes are overwritten.
+[DEFAULT]
+bantime = {{ fail2ban_bantime }}
+findtime = {{ fail2ban_findtime }}
+maxretry = {{ fail2ban_maxretry }}
+ignoreip = {{ fail2ban_ignoreip | join(' ') }}
+backend = {{ fail2ban_backend }}
+banaction = {{ fail2ban_banaction }}
+
+[sshd]
+enabled = {{ fail2ban_sshd_enabled | ternary('true', 'false') }}
+port = {{ fail2ban_sshd_port }}
+mode = {{ fail2ban_sshd_mode }}
+{% for jail in fail2ban_jails %}
+
+[{{ jail['name'] }}]
+{% for key, value in jail.items() if key != 'name' %}
+{{ key }} = {{ value | ternary('true', 'false') if value is boolean else value }}
+{% endfor %}
+{% endfor %}

@@ -1,0 +1,26 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Run kubeadm
+      ansible.builtin.command: kubeadm version -o short
+      changed_when: false
+
+    - name: List held packages
+      ansible.builtin.command: apt-mark showhold
+      register: kubernetes_verify_holds
+      changed_when: false
+
+    - name: Read the containerd configuration
+      ansible.builtin.slurp:
+        src: /etc/containerd/config.toml
+      register: kubernetes_verify_containerd
+
+    - name: Assert holds and the systemd cgroup driver
+      ansible.builtin.assert:
+        that:
+          - "'kubeadm' in kubernetes_verify_holds['stdout_lines']"
+          - "'kubelet' in kubernetes_verify_holds['stdout_lines']"
+          - "'SystemdCgroup = true' in (kubernetes_verify_containerd['content'] | b64decode)"

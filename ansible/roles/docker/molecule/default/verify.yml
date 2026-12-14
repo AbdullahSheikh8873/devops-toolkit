@@ -1,0 +1,33 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Query the Docker daemon
+      ansible.builtin.command: docker info
+      register: docker_verify_docker_info
+      changed_when: false
+
+    - name: Assert the daemon uses the configured log driver
+      ansible.builtin.assert:
+        that:
+          - "'Logging Driver: json-file' in docker_verify_docker_info['stdout']"
+
+    - name: Check the compose plugin
+      ansible.builtin.command: docker compose version
+      changed_when: false
+
+    - name: Check the buildx plugin
+      ansible.builtin.command: docker buildx version
+      changed_when: false
+
+    - name: Look up the docker group
+      ansible.builtin.getent:
+        database: group
+        key: docker
+
+    - name: Assert the test user is in the docker group
+      ansible.builtin.assert:
+        that:
+          - "'molecule' in ansible_facts['getent_group']['docker'][2]"

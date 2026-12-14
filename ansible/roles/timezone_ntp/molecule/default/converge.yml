@@ -1,0 +1,10 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  vars:
+    timezone_ntp_timezone: Asia/Karachi
+    timezone_ntp_servers:
+      - 169.254.169.123
+  roles:
+    - role: timezone_ntp

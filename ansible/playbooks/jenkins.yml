@@ -1,0 +1,11 @@
+---
+# Jenkins LTS controller.
+#   make role ROLE=jenkins [TARGET=<group>]
+#   ansible-playbook playbooks/jenkins.yml [-e target=<group>]
+- name: Jenkins LTS controller
+  hosts: "{{ target | default('jenkins') }}"
+  become: true
+  roles:
+    - role: jenkins
+      tags:
+        - jenkins

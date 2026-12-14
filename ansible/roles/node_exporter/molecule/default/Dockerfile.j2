@@ -1,0 +1,17 @@
+# Molecule test image: Ubuntu with systemd as PID 1, so roles can manage real services.
+# Built from the official ubuntu image by the docker driver (`dockerfile: Dockerfile.j2`).
+FROM {{ item.image }}
+
+ENV container=docker \
+    DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends \
+      systemd systemd-sysv dbus python3 python3-apt sudo ca-certificates iproute2 \
+ && apt-get clean \
+ && rm -rf /var/lib/apt/lists/* \
+ && systemctl mask getty.target systemd-logind.service console-getty.service \
+ && rm -f /etc/apt/apt.conf.d/docker-clean
+
+STOPSIGNAL SIGRTMIN+3
+CMD ["/lib/systemd/systemd"]

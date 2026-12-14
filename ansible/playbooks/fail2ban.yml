@@ -1,0 +1,11 @@
+---
+# Brute-force protection (fail2ban).
+#   make role ROLE=fail2ban [TARGET=<group>]
+#   ansible-playbook playbooks/fail2ban.yml [-e target=<group>]
+- name: Brute-force protection (fail2ban)
+  hosts: "{{ target | default('all') }}"
+  become: true
+  roles:
+    - role: fail2ban
+      tags:
+        - fail2ban

@@ -1,0 +1,11 @@
+---
+# Host firewall (ufw).
+#   make role ROLE=firewall [TARGET=<group>]
+#   ansible-playbook playbooks/firewall.yml [-e target=<group>]
+- name: Host firewall (ufw)
+  hosts: "{{ target | default('all') }}"
+  become: true
+  roles:
+    - role: firewall
+      tags:
+        - firewall

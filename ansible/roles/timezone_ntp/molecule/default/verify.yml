@@ -1,0 +1,21 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Read the time zone link
+      ansible.builtin.stat:
+        path: /etc/localtime
+      register: timezone_ntp_verify_localtime
+
+    - name: Read chrony.conf
+      ansible.builtin.slurp:
+        src: /etc/chrony/chrony.conf
+      register: timezone_ntp_verify_chrony
+
+    - name: Assert time zone and sources
+      ansible.builtin.assert:
+        that:
+          - timezone_ntp_verify_localtime['stat']['lnk_target'] is search('Asia/Karachi$')
+          - "'server 169.254.169.123 iburst prefer' in (timezone_ntp_verify_chrony['content'] | b64decode)"

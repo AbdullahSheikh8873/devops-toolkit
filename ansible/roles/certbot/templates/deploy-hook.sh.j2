@@ -1,0 +1,4 @@
+#!/bin/sh
+# Managed by Ansible (role: certbot). Runs after every successful renewal.
+set -eu
+{{ certbot_deploy_hook_command }}

@@ -1,0 +1,39 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Look up the test user
+      ansible.builtin.getent:
+        database: passwd
+        key: molecule
+
+    - name: Look up the devs group
+      ansible.builtin.getent:
+        database: group
+        key: devs
+
+    - name: Read the authorized keys
+      ansible.builtin.slurp:
+        src: /home/molecule/.ssh/authorized_keys
+      register: users_verify_keys
+
+    - name: Assert the key is installed
+      ansible.builtin.assert:
+        that:
+          - "'molecule@test' in (users_verify_keys['content'] | b64decode)"
+
+    - name: Check the sudoers drop-ins
+      ansible.builtin.command: /usr/sbin/visudo -c
+      changed_when: false
+
+    - name: Stat the sudoers drop-in of a user with a dot in the name
+      ansible.builtin.stat:
+        path: /etc/sudoers.d/90-ansible-first_last
+      register: users_verify_dot_sudoers
+
+    - name: Assert the dot was replaced
+      ansible.builtin.assert:
+        that:
+          - users_verify_dot_sudoers['stat']['exists']

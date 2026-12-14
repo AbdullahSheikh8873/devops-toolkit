@@ -1,0 +1,5 @@
+---
+# Internal constants; not meant to be overridden.
+jenkins_supported_releases:
+  - jammy
+  - noble

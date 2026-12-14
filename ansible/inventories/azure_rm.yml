@@ -1,0 +1,29 @@
+---
+# Dynamic inventory for Azure VMs (e.g. from terraform/azure/compute/virtual-machine or vmss).
+#   ansible-inventory -i inventories/azure_rm.yml --graph
+# Auth: `az login` (auth_source: cli) or AZURE_CLIENT_ID / AZURE_SECRET / AZURE_TENANT / AZURE_SUBSCRIPTION_ID.
+# Needs the collection's Python requirements on the control node:
+#   pip install -r ~/.ansible/collections/ansible_collections/azure/azcollection/requirements.txt
+# Groups come from tags: Role=web -> group "web", Environment=dev -> group "env_dev".
+plugin: azure.azcollection.azure_rm
+auth_source: auto
+plain_host_names: true
+include_vm_resource_groups:
+  - "*"
+conditional_groups:
+  linux: os_profile.system == 'linux'
+keyed_groups:
+  - key: tags.Role | default('untagged')
+    prefix: ""
+    separator: ""
+    leading_separator: false
+  - key: tags.Environment | default('none')
+    prefix: env
+  - key: location
+    prefix: location
+hostvar_expressions:
+  # Public IP when there is one, otherwise the private IP (run from Azure Bastion / VPN).
+  ansible_host: (public_ipv4_address | default([], true) | first) | default(private_ipv4_addresses | first, true)
+  ansible_user: "'azureuser'"
+exclude_host_filters:
+  - powerstate != 'running'

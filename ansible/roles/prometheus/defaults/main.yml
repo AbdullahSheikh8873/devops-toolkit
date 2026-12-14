@@ -1,0 +1,61 @@
+---
+# Release from github.com/prometheus/prometheus (checksum-verified). 3.13 is the current LTS line.
+prometheus_version: "3.13.0"
+prometheus_download_base_url: https://github.com/prometheus/prometheus/releases/download
+
+# Listen address. Do not expose 9090 publicly: put it behind a VPN or an authenticating proxy.
+prometheus_listen_address: "0.0.0.0:9090"
+
+# Storage retention (time and optional size cap, e.g. "20GB"; empty = no size cap).
+prometheus_retention_time: 15d
+prometheus_retention_size: ""
+
+# Global settings.
+prometheus_scrape_interval: 15s
+prometheus_evaluation_interval: 15s
+prometheus_external_labels: {}
+
+# Every host of this inventory group is scraped as a node_exporter target (ansible_host:port).
+prometheus_node_exporter_group: all
+prometheus_node_exporter_port: 9100
+
+# Alertmanager addresses ("host:9093"). Empty = no alerting section.
+prometheus_alertmanager_targets: []
+
+# Extra scrape_configs entries, written as-is.
+prometheus_scrape_configs: []
+
+# Alerting rules (/etc/prometheus/rules/ansible.yml). Prometheus templates ({{ $labels.x }}) sit inside
+# {% raw %}...{% endraw %} so Ansible passes them through unchanged.
+prometheus_alert_rules:
+  - alert: InstanceDown
+    expr: up == 0
+    for: 5m
+    labels:
+      severity: critical
+    annotations:
+      summary: "{% raw %}{{ $labels.instance }} ({{ $labels.job }}) is down{% endraw %}"
+  - alert: HostHighCpu
+    expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 90
+    for: 15m
+    labels:
+      severity: warning
+    annotations:
+      summary: "{% raw %}CPU above 90 % on {{ $labels.instance }}{% endraw %}"
+  - alert: HostLowMemory
+    expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+    for: 10m
+    labels:
+      severity: warning
+    annotations:
+      summary: "{% raw %}Less than 10 % memory available on {{ $labels.instance }}{% endraw %}"
+  - alert: HostDiskWillFillIn4Hours
+    expr: predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"}[1h], 4 * 3600) < 0
+    for: 10m
+    labels:
+      severity: warning
+    annotations:
+      summary: "{% raw %}{{ $labels.mountpoint }} on {{ $labels.instance }} fills up within 4 hours{% endraw %}"
+
+# Extra command-line flags, e.g. ["--web.enable-lifecycle"].
+prometheus_extra_args: []

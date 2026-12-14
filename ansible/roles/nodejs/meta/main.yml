@@ -1,0 +1,18 @@
+---
+galaxy_info:
+  role_name: nodejs
+  namespace: devops_toolkit
+  author: devops-toolkit
+  description: Node.js LTS from NodeSource (major version pinned) and global npm packages.
+  license: MIT
+  min_ansible_version: "2.17"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - jammy
+        - noble
+  galaxy_tags:
+    - nodejs
+    - npm
+    - javascript
+dependencies: []

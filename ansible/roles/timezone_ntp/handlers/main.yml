@@ -1,0 +1,12 @@
+---
+- name: Restart chrony
+  ansible.builtin.systemd_service:
+    name: chrony
+    state: restarted
+  when: not timezone_ntp_in_container
+
+- name: Restart systemd-timesyncd
+  ansible.builtin.systemd_service:
+    name: systemd-timesyncd
+    state: restarted
+  when: not timezone_ntp_in_container

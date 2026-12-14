@@ -1,0 +1,5 @@
+---
+# Internal constants; not meant to be overridden.
+nginx_supported_releases:
+  - jammy
+  - noble

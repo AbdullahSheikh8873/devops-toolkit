@@ -1,0 +1,28 @@
+---
+# MySQL 8.0 from the Ubuntu archive. Root logs in through the unix socket (auth_socket): no root password.
+mysql_packages:
+  - mysql-server
+  # Python driver for the ansible.mysql modules.
+  - python3-pymysql
+
+# Network. Keep 127.0.0.1 unless other hosts must connect (then also open the firewall for them only).
+mysql_bind_address: 127.0.0.1
+mysql_port: 3306
+
+# Server tuning (/etc/mysql/mysql.conf.d/99-ansible.cnf). Buffer pool: ~50-70 % of RAM on a dedicated host.
+mysql_innodb_buffer_pool_size: 256M
+mysql_max_connections: 151
+mysql_slow_query_log: true
+mysql_long_query_time: 2
+
+# Extra [mysqld] settings: {key: value}.
+mysql_extra_config: {}
+
+# Databases. Each item: name (required), encoding (utf8mb4), collation (utf8mb4_0900_ai_ci), state.
+mysql_databases: []
+
+# Users. Each item: name, password (from ansible-vault), host (localhost), priv ("db.*:ALL"), state.
+mysql_users: []
+
+# always = reset the password when it differs; on_create = set it only when the user is created.
+mysql_user_update_password: on_create

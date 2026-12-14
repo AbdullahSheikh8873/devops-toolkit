@@ -1,0 +1,130 @@
+---
+- name: Assert the target is a supported Ubuntu release
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] | default('') == 'Ubuntu'
+      - ansible_facts['distribution_release'] | default('') in nginx_supported_releases
+    fail_msg: >-
+      The nginx role supports Ubuntu 22.04 (jammy) and 24.04 (noble) only, found
+      {{ ansible_facts['distribution'] | default('unknown') }} {{ ansible_facts['distribution_version'] | default('') }}.
+    quiet: true
+
+- name: Assert every site has a name and a server_name
+  ansible.builtin.assert:
+    that:
+      - item['name'] is defined
+      - item['server_name'] is defined
+      - item['ssl_certificate'] is not defined or item['ssl_certificate_key'] is defined
+    fail_msg: "Each nginx_sites item needs name and server_name (and ssl_certificate_key with ssl_certificate): {{ item }}"
+    quiet: true
+  loop: "{{ nginx_sites }}"
+  loop_control:
+    label: "{{ item['name'] | default('?') }}"
+
+- name: Refresh the APT cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+  # Safe in check mode too: without a cache a fresh host cannot even be dry-run.
+  check_mode: false
+
+- name: Install nginx
+  ansible.builtin.apt:
+    name: nginx
+    state: present
+  register: nginx_install
+
+# In check mode on a fresh host nginx is not installed yet, so its configuration cannot be checked.
+- name: Configure nginx and its sites
+  when: nginx_install is not changed or not ansible_check_mode
+  block:
+    - name: Deploy nginx.conf
+      ansible.builtin.template:
+        src: nginx.conf.j2
+        dest: /etc/nginx/nginx.conf
+        owner: root
+        group: root
+        mode: "0644"
+        validate: nginx -t -c %s
+      notify: Reload nginx
+
+    - name: Deploy the security headers snippet
+      ansible.builtin.template:
+        src: security-headers.conf.j2
+        dest: /etc/nginx/snippets/security-headers.conf
+        owner: root
+        group: root
+        mode: "0644"
+      notify: Reload nginx
+
+    - name: Create the ACME challenge directory
+      ansible.builtin.file:
+        path: "{{ nginx_acme_webroot }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      when: nginx_acme_webroot | length > 0
+
+    - name: Remove the default site
+      ansible.builtin.file:
+        path: /etc/nginx/sites-enabled/default
+        state: absent
+      when: nginx_remove_default_site
+      notify: Reload nginx
+
+    - name: Create document roots
+      ansible.builtin.file:
+        path: "{{ item['root'] }}"
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+      loop: "{{ nginx_sites }}"
+      loop_control:
+        label: "{{ item['name'] }}"
+      when:
+        - item['state'] | default('present') == 'present'
+        - item['root'] is defined
+
+    - name: Deploy site configurations
+      ansible.builtin.template:
+        src: site.conf.j2
+        dest: "/etc/nginx/sites-available/{{ item['name'] }}.conf"
+        owner: root
+        group: root
+        mode: "0644"
+      loop: "{{ nginx_sites }}"
+      loop_control:
+        label: "{{ item['name'] }}"
+      when: item['state'] | default('present') == 'present'
+      notify: Reload nginx
+
+    - name: Enable sites
+      ansible.builtin.file:
+        src: "/etc/nginx/sites-available/{{ item['name'] }}.conf"
+        dest: "/etc/nginx/sites-enabled/{{ item['name'] }}.conf"
+        state: link
+        # The target is rendered by the previous task; force lets check mode report a new site's link.
+        force: true
+      loop: "{{ nginx_sites }}"
+      loop_control:
+        label: "{{ item['name'] }}"
+      when: item['state'] | default('present') == 'present'
+      notify: Reload nginx
+
+    - name: Remove absent sites
+      ansible.builtin.file:
+        path: "/etc/nginx/{{ item[1] }}/{{ item[0]['name'] }}.conf"
+        state: absent
+      loop: "{{ nginx_sites | product(['sites-enabled', 'sites-available']) | list }}"
+      loop_control:
+        label: "{{ item[1] }}/{{ item[0]['name'] }}"
+      when: item[0]['state'] | default('present') == 'absent'
+      notify: Reload nginx
+
+    - name: Enable and start nginx
+      ansible.builtin.systemd_service:
+        name: nginx
+        enabled: true
+        state: started

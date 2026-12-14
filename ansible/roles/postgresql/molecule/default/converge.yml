@@ -1,0 +1,19 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  vars:
+    postgresql_users:
+      - name: app
+        # Test-only value for a throwaway container; real passwords come from ansible-vault.
+        password: molecule-test-only
+    postgresql_databases:
+      - name: app
+        owner: app
+    postgresql_hba_entries:
+      - type: host
+        database: app
+        user: app
+        address: 10.0.0.0/8
+  roles:
+    - role: postgresql

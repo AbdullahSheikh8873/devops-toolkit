@@ -1,0 +1,11 @@
+---
+# Docker CE engine, buildx and compose.
+#   make role ROLE=docker [TARGET=<group>]
+#   ansible-playbook playbooks/docker.yml [-e target=<group>]
+- name: Docker CE engine, buildx and compose
+  hosts: "{{ target | default('docker_hosts') }}"
+  become: true
+  roles:
+    - role: docker
+      tags:
+        - docker

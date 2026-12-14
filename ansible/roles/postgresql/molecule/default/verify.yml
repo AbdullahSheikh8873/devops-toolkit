@@ -1,0 +1,25 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Log in as the application role over TCP
+      ansible.builtin.command:
+        argv:
+          - psql
+          - --host=127.0.0.1
+          - --username=app
+          - --dbname=app
+          - --tuples-only
+          - --no-align
+          - --command=SELECT current_user || '@' || current_database()
+      environment:
+        PGPASSWORD: molecule-test-only
+      register: postgresql_verify_psql
+      changed_when: false
+
+    - name: Assert the role owns its database
+      ansible.builtin.assert:
+        that:
+          - postgresql_verify_psql['stdout'] == 'app@app'

@@ -1,0 +1,11 @@
+---
+# PostgreSQL server, roles and databases.
+#   make role ROLE=postgresql [TARGET=<group>]
+#   ansible-playbook playbooks/postgresql.yml [-e target=<group>]
+- name: PostgreSQL server, roles and databases
+  hosts: "{{ target | default('postgresql') }}"
+  become: true
+  roles:
+    - role: postgresql
+      tags:
+        - postgresql

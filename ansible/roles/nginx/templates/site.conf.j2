@@ -1,0 +1,68 @@
+# Managed by Ansible (role: nginx). Manual changes are overwritten.
+{% set site = item %}
+{% set listen = site['listen'] | default(80) %}
+{% set default_server = ' default_server' if site['default_server'] | default(false) else '' %}
+{% macro acme() %}
+{% if nginx_acme_webroot | length > 0 %}
+    location ^~ /.well-known/acme-challenge/ {
+        root {{ nginx_acme_webroot }};
+        default_type "text/plain";
+    }
+{% endif %}
+{% endmacro %}
+{% macro body() %}
+    include /etc/nginx/snippets/security-headers.conf;
+{% if site['root'] is defined %}
+    root {{ site['root'] }};
+    index index.html index.htm;
+
+    location / {
+        try_files $uri $uri/ =404;
+    }
+{% elif site['proxy_pass'] is defined %}
+    location / {
+        proxy_pass {{ site['proxy_pass'] }};
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header Upgrade $http_upgrade;
+        proxy_set_header Connection $connection_upgrade;
+        proxy_read_timeout 60s;
+    }
+{% endif %}
+{% if site['extra'] is defined %}
+    {{ site['extra'] | indent(4) }}
+{% endif %}
+{% endmacro %}
+{% if site['ssl_certificate'] is defined %}
+server {
+    listen {{ listen }}{{ default_server }};
+    listen [::]:{{ listen }}{{ default_server }};
+    server_name {{ site['server_name'] }};
+{{ acme() }}
+    location / {
+        return 301 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl http2{{ default_server }};
+    listen [::]:443 ssl http2{{ default_server }};
+    server_name {{ site['server_name'] }};
+
+    ssl_certificate {{ site['ssl_certificate'] }};
+    ssl_certificate_key {{ site['ssl_certificate_key'] }};
+    add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+{{ body() }}
+}
+{% else %}
+server {
+    listen {{ listen }}{{ default_server }};
+    listen [::]:{{ listen }}{{ default_server }};
+    server_name {{ site['server_name'] }};
+{{ acme() }}
+{{ body() }}
+}
+{% endif %}

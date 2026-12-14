@@ -1,0 +1,89 @@
+---
+# Full stack, by inventory group. A play whose group has no hosts is skipped.
+#   ansible-playbook playbooks/site.yml [--limit <host|group>] [--tags <role>]
+- name: Bootstrap every host
+  ansible.builtin.import_playbook: bootstrap.yml
+
+- name: Time sync and brute-force protection on every host
+  hosts: all
+  become: true
+  roles:
+    - role: timezone_ntp
+      tags:
+        - timezone_ntp
+    - role: fail2ban
+      tags:
+        - fail2ban
+
+- name: Swap file on small hosts (never on Kubernetes nodes)
+  hosts: swap:!k8s_cluster
+  become: true
+  roles:
+    - role: swap
+      tags:
+        - swap
+
+- name: Docker hosts
+  hosts: docker_hosts
+  become: true
+  roles:
+    - role: docker
+      tags:
+        - docker
+
+- name: Web servers
+  hosts: web
+  become: true
+  roles:
+    - role: nginx
+      tags:
+        - nginx
+    - role: certbot
+      tags:
+        - certbot
+
+- name: Jenkins controllers
+  hosts: jenkins
+  become: true
+  roles:
+    - role: jenkins
+      tags:
+        - jenkins
+
+- name: MySQL servers
+  hosts: mysql
+  become: true
+  roles:
+    - role: mysql
+      tags:
+        - mysql
+
+- name: PostgreSQL servers
+  hosts: postgresql
+  become: true
+  roles:
+    - role: postgresql
+      tags:
+        - postgresql
+
+- name: Node.js application hosts
+  hosts: nodejs
+  become: true
+  roles:
+    - role: nodejs
+      tags:
+        - nodejs
+
+- name: Python application hosts
+  hosts: python
+  become: true
+  roles:
+    - role: python
+      tags:
+        - python
+
+- name: Kubernetes cluster
+  ansible.builtin.import_playbook: k8s-cluster.yml
+
+- name: Monitoring
+  ansible.builtin.import_playbook: monitoring.yml

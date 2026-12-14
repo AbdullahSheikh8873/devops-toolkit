@@ -1,0 +1,19 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Query the sshd jail
+      ansible.builtin.command: fail2ban-client status sshd
+      register: fail2ban_verify_sshd_jail
+      changed_when: false
+
+    - name: Query the recidive jail
+      ansible.builtin.command: fail2ban-client status recidive
+      changed_when: false
+
+    - name: Assert the sshd jail is running
+      ansible.builtin.assert:
+        that:
+          - "'Currently banned' in fail2ban_verify_sshd_jail['stdout']"

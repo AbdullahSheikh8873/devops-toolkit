@@ -1,0 +1,11 @@
+---
+# Prometheus server.
+#   make role ROLE=prometheus [TARGET=<group>]
+#   ansible-playbook playbooks/prometheus.yml [-e target=<group>]
+- name: Prometheus server
+  hosts: "{{ target | default('monitoring') }}"
+  become: true
+  roles:
+    - role: prometheus
+      tags:
+        - prometheus

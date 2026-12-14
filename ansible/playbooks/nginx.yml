@@ -1,0 +1,11 @@
+---
+# Web server and reverse proxy (nginx).
+#   make role ROLE=nginx [TARGET=<group>]
+#   ansible-playbook playbooks/nginx.yml [-e target=<group>]
+- name: Web server and reverse proxy (nginx)
+  hosts: "{{ target | default('web') }}"
+  become: true
+  roles:
+    - role: nginx
+      tags:
+        - nginx

@@ -1,0 +1,14 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  vars:
+    prometheus_external_labels:
+      env: molecule
+    prometheus_scrape_configs:
+      - job_name: blackbox-example
+        static_configs:
+          - targets:
+              - localhost:9115
+  roles:
+    - role: prometheus

@@ -1,0 +1,11 @@
+---
+# Users, groups, SSH keys and sudo rights.
+#   make role ROLE=users [TARGET=<group>]
+#   ansible-playbook playbooks/users.yml [-e target=<group>]
+- name: Users, groups, SSH keys and sudo rights
+  hosts: "{{ target | default('all') }}"
+  become: true
+  roles:
+    - role: users
+      tags:
+        - users

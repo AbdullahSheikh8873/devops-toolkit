@@ -1,0 +1,11 @@
+---
+- name: Converge
+  hosts: all
+  become: true
+  vars:
+    python_virtualenvs:
+      - path: /opt/venvs/tools
+        packages:
+          - six==1.17.0
+  roles:
+    - role: python

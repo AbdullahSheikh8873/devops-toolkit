@@ -1,0 +1,22 @@
+---
+# Settings for every dev host. Secrets live in group_vars/all/vault.yml (ansible-vault encrypted,
+# gitignored); copy group_vars/all/vault.yml.example to start. Values here reference them as vault_*.
+environment_name: dev
+
+# --- firewall ---------------------------------------------------------------
+# REQUIRED: the CIDRs allowed to SSH in. CHANGE to your own public IP / VPN range, or you lock yourself out.
+firewall_ssh_allowed_cidrs:
+  - 10.0.0.0/8
+
+# --- users ------------------------------------------------------------------
+users_list:
+  - name: deploy
+    comment: Deploy user managed by Ansible
+    sudo: true
+    groups: []
+    # Public keys only. Example: "ssh-ed25519 AAAA... you@laptop"
+    ssh_keys: []
+
+# --- common / timezone ------------------------------------------------------
+common_unattended_upgrades_automatic_reboot: true
+timezone_ntp_timezone: Etc/UTC

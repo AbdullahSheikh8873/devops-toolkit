@@ -1,0 +1,11 @@
+---
+# MySQL 8.0 server, databases and users.
+#   make role ROLE=mysql [TARGET=<group>]
+#   ansible-playbook playbooks/mysql.yml [-e target=<group>]
+- name: MySQL 8.0 server, databases and users
+  hosts: "{{ target | default('mysql') }}"
+  become: true
+  roles:
+    - role: mysql
+      tags:
+        - mysql

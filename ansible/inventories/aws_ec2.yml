@@ -1,0 +1,30 @@
+---
+# Dynamic inventory for EC2 instances (e.g. from terraform/aws/compute/ec2 or compute/asg).
+#   ansible-inventory -i inventories/aws_ec2.yml --graph
+#   ansible-playbook -i inventories/aws_ec2.yml playbooks/site.yml
+# Needs AWS credentials (AWS_PROFILE or env vars) and boto3/botocore on the control node.
+# Groups come from tags: Role=web -> group "web", Environment=dev -> group "env_dev".
+# The Terraform folders set Environment via default_tags; add Role through their `tags` variable:
+#   tags = { Role = "web" }
+plugin: amazon.aws.aws_ec2
+regions:
+  - us-east-1
+filters:
+  instance-state-name: running
+  tag:ManagedBy: Terraform
+hostnames:
+  - tag:Name
+  - instance-id
+compose:
+  # Public IP when there is one, otherwise the private IP (run from a bastion / VPN).
+  ansible_host: public_ip_address | default(private_ip_address, true)
+keyed_groups:
+  - key: tags.Role
+    prefix: ""
+    separator: ""
+    leading_separator: false
+  - key: tags.Environment
+    prefix: env
+  - key: placement.availability_zone
+    prefix: az
+strict: false

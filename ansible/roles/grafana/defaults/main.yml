@@ -1,0 +1,38 @@
+---
+# Grafana OSS APT repository.
+grafana_repo_url: https://apt.grafana.com
+grafana_repo_key_url: https://apt.grafana.com/gpg.key
+
+# grafana (OSS) or grafana-enterprise; optional pinned version (`apt-cache madison grafana`).
+grafana_package: grafana
+grafana_version: ""
+
+# HTTP server.
+grafana_http_addr: ""
+grafana_http_port: 3000
+grafana_domain: localhost
+grafana_root_url: "%(protocol)s://%(domain)s:%(http_port)s/"
+
+# Admin account. The password is REQUIRED (from ansible-vault) and only applied when Grafana
+# creates its database on first start; later changes: `grafana cli admin reset-admin-password`.
+grafana_admin_user: admin
+grafana_admin_password: ""
+
+# Hardening.
+grafana_allow_sign_up: false
+grafana_anonymous_enabled: false
+grafana_reporting_enabled: false
+
+# Extra grafana.ini settings. Each item: section, option, value.
+grafana_ini_extra: []
+
+# Provisioned data sources (Grafana provisioning format).
+grafana_datasources:
+  - name: Prometheus
+    type: prometheus
+    access: proxy
+    url: http://localhost:9090
+    isDefault: true
+
+# Plugins installed with `grafana cli plugins install`.
+grafana_plugins: []

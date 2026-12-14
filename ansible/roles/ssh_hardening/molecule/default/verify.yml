@@ -1,0 +1,28 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Dump the effective sshd configuration
+      ansible.builtin.command: /usr/sbin/sshd -T
+      register: ssh_hardening_verify_sshd
+      changed_when: false
+
+    - name: Assert the hardened settings are effective
+      ansible.builtin.assert:
+        that:
+          - "'passwordauthentication no' in ssh_hardening_verify_sshd['stdout_lines']"
+          - "'permitrootlogin no' in ssh_hardening_verify_sshd['stdout_lines']"
+          - "'x11forwarding no' in ssh_hardening_verify_sshd['stdout_lines']"
+          - "'maxauthtries 3' in ssh_hardening_verify_sshd['stdout_lines']"
+
+    - name: Get the service state
+      ansible.builtin.systemd_service:
+        name: ssh
+      register: ssh_hardening_verify_ssh_service
+
+    - name: Assert sshd is running
+      ansible.builtin.assert:
+        that:
+          - ssh_hardening_verify_ssh_service['status']['ActiveState'] == 'active'

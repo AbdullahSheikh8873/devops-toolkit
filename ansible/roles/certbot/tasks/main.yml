@@ -1,0 +1,92 @@
+---
+- name: Assert the target is a supported Ubuntu release
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] | default('') == 'Ubuntu'
+      - ansible_facts['distribution_release'] | default('') in certbot_supported_releases
+    fail_msg: >-
+      The certbot role supports Ubuntu 22.04 (jammy) and 24.04 (noble) only, found
+      {{ ansible_facts['distribution'] | default('unknown') }} {{ ansible_facts['distribution_version'] | default('') }}.
+    quiet: true
+
+- name: Assert the certificate settings are complete
+  ansible.builtin.assert:
+    that:
+      - certbot_certificates | length == 0 or certbot_email | length > 0
+      - certbot_authenticator in certbot_authenticator_args
+      - certbot_certificates | selectattr('domains', 'defined') | list | length == certbot_certificates | length
+    fail_msg: >-
+      Set certbot_email when requesting certificates, use one of {{ certbot_authenticator_args.keys() | list }}
+      as authenticator, and give every certificate a list of domains.
+    quiet: true
+
+- name: Refresh the APT cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+  # Safe in check mode too: without a cache a fresh host cannot even be dry-run.
+  check_mode: false
+
+- name: Install certbot
+  ansible.builtin.apt:
+    name: "{{ ['certbot'] + (['python3-certbot-nginx'] if certbot_authenticator == 'nginx' else []) }}"
+    state: present
+  register: certbot_install
+
+- name: Create the webroot directory
+  ansible.builtin.file:
+    path: "{{ certbot_webroot }}"
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+  when: certbot_authenticator == 'webroot'
+
+- name: Create the renewal deploy hook directory
+  ansible.builtin.file:
+    path: /etc/letsencrypt/renewal-hooks/deploy
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the renewal deploy hook
+  ansible.builtin.template:
+    src: deploy-hook.sh.j2
+    dest: /etc/letsencrypt/renewal-hooks/deploy/50-ansible.sh
+    owner: root
+    group: root
+    mode: "0755"
+  when: certbot_deploy_hook_command | length > 0
+
+- name: Remove the renewal deploy hook
+  ansible.builtin.file:
+    path: /etc/letsencrypt/renewal-hooks/deploy/50-ansible.sh
+    state: absent
+  when: certbot_deploy_hook_command | length == 0
+
+# In check mode on a fresh host certbot is not installed yet, so it can neither request nor schedule anything.
+- name: Obtain certificates and schedule renewals
+  when: certbot_install is not changed or not ansible_check_mode
+  block:
+    - name: Obtain certificates
+      ansible.builtin.command:
+        argv: >-
+          {{ ['certbot', 'certonly', '--non-interactive', '--agree-tos',
+              '--email', certbot_email,
+              '--cert-name', item['name'],
+              '--key-type', certbot_key_type,
+              '-d', item['domains'] | join(',')]
+             + certbot_authenticator_args[item['authenticator'] | default(certbot_authenticator)]
+             + (['--staging'] if certbot_staging else [])
+             + certbot_extra_args }}
+        creates: "/etc/letsencrypt/live/{{ item['name'] }}/fullchain.pem"
+      loop: "{{ certbot_certificates }}"
+      loop_control:
+        label: "{{ item['name'] }}"
+
+    - name: Enable the renewal timer
+      ansible.builtin.systemd_service:
+        name: certbot.timer
+        enabled: "{{ certbot_renewal_timer_enabled }}"
+        state: "{{ certbot_renewal_timer_enabled | ternary('started', 'stopped') }}"

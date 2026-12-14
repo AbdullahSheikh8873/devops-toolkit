@@ -1,0 +1,37 @@
+---
+# Test fixtures (run before the check-mode pass): a self-signed certificate and a static page.
+- name: Prepare
+  hosts: all
+  become: true
+  tasks:
+    - name: Create the test certificate directory
+      ansible.builtin.file:
+        path: /etc/ssl/molecule
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Create a self-signed test certificate
+      ansible.builtin.command:
+        cmd: >-
+          openssl req -x509 -nodes -newkey rsa:2048 -days 2
+          -subj /CN=secure.test
+          -keyout /etc/ssl/molecule/secure.key -out /etc/ssl/molecule/secure.crt
+        creates: /etc/ssl/molecule/secure.crt
+
+    - name: Create the static document root
+      ansible.builtin.file:
+        path: /var/www/static
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Add a test page
+      ansible.builtin.copy:
+        content: "molecule static site\n"
+        dest: /var/www/static/index.html
+        owner: root
+        group: root
+        mode: "0644"

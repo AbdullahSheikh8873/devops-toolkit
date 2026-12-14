@@ -1,0 +1,30 @@
+---
+# Ban settings for every jail (fail2ban time format: 10m, 1h, 1d).
+fail2ban_bantime: 1h
+fail2ban_findtime: 10m
+fail2ban_maxretry: 5
+
+# Never ban these addresses (add your office / VPN range).
+fail2ban_ignoreip:
+  - 127.0.0.1/8
+  - "::1"
+
+# Log backend: systemd reads the journal (Ubuntu 22.04/24.04 sshd logs there).
+fail2ban_backend: systemd
+
+# How bans are applied: iptables-multiport | nftables-multiport | ufw
+fail2ban_banaction: iptables-multiport
+
+# The sshd jail.
+fail2ban_sshd_enabled: true
+fail2ban_sshd_port: ssh
+# normal | ddos | extra | aggressive
+fail2ban_sshd_mode: normal
+
+# Extra jails. Each item is a dict: `name` plus any jail options, e.g.
+#   - name: nginx-http-auth
+#     enabled: true
+#     port: http,https
+#     backend: auto
+#     logpath: /var/log/nginx/error.log
+fail2ban_jails: []

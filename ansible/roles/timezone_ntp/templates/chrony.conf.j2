@@ -1,0 +1,21 @@
+# Managed by Ansible (role: timezone_ntp). Manual changes are overwritten.
+confdir /etc/chrony/conf.d
+{% for server in timezone_ntp_servers %}
+server {{ server }} iburst prefer
+{% endfor %}
+{% for pool in timezone_ntp_pools %}
+pool {{ pool }} iburst maxsources 2
+{% endfor %}
+sourcedir /run/chrony-dhcp
+sourcedir /etc/chrony/sources.d
+keyfile /etc/chrony/chrony.keys
+driftfile /var/lib/chrony/chrony.drift
+ntsdumpdir /var/lib/chrony
+logdir /var/log/chrony
+maxupdateskew 100.0
+rtcsync
+makestep {{ timezone_ntp_makestep }}
+leapsectz right/UTC
+{% for network in timezone_ntp_allow %}
+allow {{ network }}
+{% endfor %}

@@ -1,0 +1,32 @@
+---
+# Internal constants; not meant to be overridden.
+kubernetes_supported_releases:
+  - jammy
+  - noble
+
+kubernetes_node_roles:
+  - control_plane
+  - worker
+
+# Inside a container the kernel belongs to the host: modules, sysctl and swap are left alone.
+kubernetes_in_container: >-
+  {{ ansible_facts['virtualization_role'] | default('') == 'guest'
+     and ansible_facts['virtualization_type'] | default('') in ['docker', 'podman', 'container', 'containerd'] }}
+
+kubernetes_kernel_modules:
+  - overlay
+  - br_netfilter
+
+kubernetes_sysctl_settings:
+  net.bridge.bridge-nf-call-iptables: 1
+  net.bridge.bridge-nf-call-ip6tables: 1
+  net.ipv4.ip_forward: 1
+
+kubernetes_packages:
+  - kubelet
+  - kubeadm
+  - kubectl
+
+kubernetes_package_suffix: "{{ '=' ~ kubernetes_package_version if kubernetes_package_version | length > 0 else '' }}"
+kubernetes_repo_url: "https://pkgs.k8s.io/core:/stable:/v{{ kubernetes_version }}/deb/"
+kubernetes_admin_kubeconfig: /etc/kubernetes/admin.conf

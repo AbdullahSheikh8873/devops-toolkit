@@ -1,0 +1,18 @@
+---
+galaxy_info:
+  role_name: firewall
+  namespace: devops_toolkit
+  author: devops-toolkit
+  description: Host firewall with ufw - default deny, SSH only from trusted CIDRs, extra port rules.
+  license: MIT
+  min_ansible_version: "2.17"
+  platforms:
+    - name: Ubuntu
+      versions:
+        - jammy
+        - noble
+  galaxy_tags:
+    - firewall
+    - ufw
+    - security
+dependencies: []

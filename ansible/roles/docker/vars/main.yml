@@ -1,0 +1,22 @@
+---
+# Internal constants; not meant to be overridden.
+docker_supported_releases:
+  - jammy
+  - noble
+
+docker_arch_map:
+  x86_64: amd64
+  aarch64: arm64
+
+docker_apt_arch: "{{ docker_arch_map[ansible_facts['architecture']] | default('amd64') }}"
+
+docker_conflicting_packages:
+  - docker.io
+  - docker-doc
+  - docker-compose
+  - docker-compose-v2
+  - podman-docker
+  - containerd
+  - runc
+
+docker_version_suffix: "{{ '=' ~ docker_version if docker_version | length > 0 else '' }}"

@@ -1,0 +1,10 @@
+---
+# Internal constants; not meant to be overridden.
+common_supported_releases:
+  - jammy
+  - noble
+
+# Inside a container the kernel belongs to the host: sysctl values are written but not applied.
+common_in_container: >-
+  {{ ansible_facts['virtualization_role'] | default('') == 'guest'
+     and ansible_facts['virtualization_type'] | default('') in ['docker', 'podman', 'container', 'containerd'] }}

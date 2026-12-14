@@ -1,0 +1,19 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  become: true
+  tasks:
+    - name: Import the package from the virtualenv
+      ansible.builtin.command: /opt/venvs/tools/bin/python -c "import six; print(six.__version__)"
+      register: python_verify_six
+      changed_when: false
+
+    - name: Assert the pinned version is installed
+      ansible.builtin.assert:
+        that:
+          - python_verify_six['stdout'] == '1.17.0'
+
+    - name: Run pipx
+      ansible.builtin.command: pipx --version
+      changed_when: false

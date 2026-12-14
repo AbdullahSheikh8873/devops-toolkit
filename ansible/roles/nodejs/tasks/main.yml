@@ -1,0 +1,78 @@
+---
+- name: Assert the target is a supported Ubuntu release
+  ansible.builtin.assert:
+    that:
+      - ansible_facts['distribution'] | default('') == 'Ubuntu'
+      - ansible_facts['distribution_release'] | default('') in nodejs_supported_releases
+    fail_msg: >-
+      The nodejs role supports Ubuntu 22.04 (jammy) and 24.04 (noble) only, found
+      {{ ansible_facts['distribution'] | default('unknown') }} {{ ansible_facts['distribution_version'] | default('') }}.
+    quiet: true
+
+- name: Refresh the APT cache
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+  # Safe in check mode too: without a cache a fresh host cannot even be dry-run.
+  check_mode: false
+
+- name: Install repository prerequisites
+  ansible.builtin.apt:
+    name:
+      - ca-certificates
+    state: present
+
+- name: Install the library deb822_repository needs
+  ansible.builtin.apt:
+    name: python3-debian
+    state: present
+  # Needed even to compute a check-mode diff; a helper library, not part of the managed service.
+  check_mode: false
+
+- name: Add the NodeSource APT repository
+  ansible.builtin.deb822_repository:
+    name: nodesource
+    types:
+      - deb
+    uris: "{{ nodejs_repo_url_base }}/node_{{ nodejs_major_version }}.x"
+    suites:
+      - nodistro
+    components:
+      - main
+    signed_by: "{{ nodejs_repo_key_url }}"
+    state: present
+  register: nodejs_apt_repo
+
+- name: Prefer NodeSource over the Ubuntu nodejs package
+  ansible.builtin.copy:
+    content: |
+      # Managed by Ansible (role: nodejs).
+      Package: nodejs
+      Pin: origin deb.nodesource.com
+      Pin-Priority: 600
+    dest: /etc/apt/preferences.d/nodesource
+    owner: root
+    group: root
+    mode: "0644"
+
+# In check mode on a fresh host the repository is not really added, so nothing below can be checked.
+- name: Install Node.js and global packages
+  when: nodejs_apt_repo is not changed or not ansible_check_mode
+  block:
+    # The version wildcard keeps the major version: changing nodejs_major_version upgrades or downgrades.
+    - name: Install Node.js
+      ansible.builtin.apt:
+        name: "nodejs={{ nodejs_major_version }}.*"
+        state: present
+        update_cache: "{{ nodejs_apt_repo is changed }}"
+        allow_downgrade: true
+
+    - name: Install global npm packages
+      community.general.npm:
+        name: "{{ item['name'] }}"
+        version: "{{ item['version'] | default(omit) }}"
+        global: true
+        state: present
+      loop: "{{ nodejs_npm_global_packages }}"
+      loop_control:
+        label: "{{ item['name'] }}"
