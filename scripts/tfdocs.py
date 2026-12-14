@@ -6,11 +6,18 @@ Fills the Inputs/Outputs tables between <!-- BEGIN_TF_DOCS --> and
 outputs.tf. Use it where terraform-docs is not installed; the output follows
 the same table layout as .terraform-docs.yml.
 
+Descriptions may span several lines (a `<<-EOT` heredoc or "\n" escapes): the
+lines are joined with <br> so each variable or output stays one table row, as
+terraform-docs does.
+
 Usage: python3 scripts/tfdocs.py <folder> [<folder> ...]
 """
 import re
 import sys
 from pathlib import Path
+
+# `<<EOT` / `<<-EOT`; HCL allows any identifier as the delimiter.
+HEREDOC = re.compile(r"<<(-?)([A-Za-z_][A-Za-z0-9_-]*)[ \t]*\r?\n")
 
 
 def blocks(text, kind):
@@ -42,10 +49,10 @@ def blocks(text, kind):
                     i = text.find("\n", i)
                     continue
                 elif text.startswith("<<", i):
-                    hm = re.match(r"<<-?([A-Z]+)", text[i:])
+                    hm = HEREDOC.match(text, i)
                     if hm:
-                        heredoc = hm.group(1)
-                        i = text.find("\n", i) + 1
+                        heredoc = hm.group(2)
+                        i = hm.end()
                         continue
                 elif c == "{":
                     depth += 1
@@ -59,8 +66,15 @@ def attr(body, name):
     """Return the raw expression of a top-level attribute (depth 0 in body)."""
     depth = 0
     pos = 0
+    heredoc = None
     for line in body.split("\n"):
         stripped = line.strip()
+        if heredoc:
+            # Heredoc lines are text: braces in them must not move `depth`.
+            if stripped == heredoc:
+                heredoc = None
+            pos = body.index(line, pos) + len(line)
+            continue
         if depth == 0:
             m = re.match(r"%s\s*=\s*(.*)$" % name, stripped)
             if m:
@@ -70,11 +84,15 @@ def attr(body, name):
                 else:
                     start = line_start + len(line)
                 return expr_from(body, start)
-        for c in strip_strings(line):
+        code_chars = "".join(strip_strings(line))
+        for c in code_chars:
             if c in "{[(":
                 depth += 1
             elif c in "}])":
                 depth -= 1
+        hm = re.search(r"<<-?([A-Za-z_][A-Za-z0-9_-]*)\s*$", code_chars)
+        if hm:
+            heredoc = hm.group(1)
         pos = body.index(line, pos) + len(line)
     return None
 
@@ -104,11 +122,11 @@ def strip_strings(line):
 def expr_from(body, start):
     """Read one expression starting at `start`, across lines while brackets are open."""
     depth, in_str, i = 0, False, start
-    if body.startswith("<<", start):
-        m = re.match(r"<<-?([A-Z]+)\n", body[start:])
-        tag = m.group(1)
-        end = re.search(r"^\s*%s\s*$" % tag, body[start + m.end():], re.M)
-        return body[start:start + m.end() + end.end()].strip()
+    m = HEREDOC.match(body, start)
+    if m:
+        end = re.compile(r"^[ \t]*%s[ \t]*\r?$" % re.escape(m.group(2)), re.M).search(body, m.end())
+        stop = end.end() if end else len(body)
+        return body[start:stop].strip()
     while i < len(body):
         c = body[i]
         if in_str:
@@ -132,10 +150,37 @@ def expr_from(body, start):
     return body[start:i].strip()
 
 
+ESCAPES = {"n": "\n", "r": "", "t": " ", '"': '"', "\\": "\\"}
+
+
 def unquote(s):
     if s and s.startswith('"') and s.endswith('"'):
-        s = s[1:-1].replace('\\"', '"').replace("\\\\", "\\")
+        s = re.sub(r"\\(.)", lambda m: ESCAPES.get(m.group(1), m.group(0)), s[1:-1])
     return s
+
+
+def text_value(raw):
+    """Return the text of a description: a quoted string or a heredoc."""
+    if not raw:
+        return ""
+    m = HEREDOC.match(raw)
+    if not m:
+        return unquote(raw)
+    lines = raw[m.end():].split("\n")
+    if lines and lines[-1].strip() == m.group(2):
+        lines.pop()
+    return "\n".join(lines)
+
+
+def prose_cell(s):
+    """One table cell from text that may span several lines: lines join with <br>."""
+    lines = [line.strip() for line in s.replace("\r", "").split("\n")]
+    while lines and not lines[0]:
+        lines.pop(0)
+    while lines and not lines[-1]:
+        lines.pop()
+    # Escape first so the <br> we add is not turned into &lt;br&gt;.
+    return text_cell("\n".join(lines)).replace("\n", "<br>")
 
 
 def oneline(s):
@@ -169,7 +214,7 @@ def render(folder):
     otext = read(folder / "outputs.tf")
     rows = []
     for name, body in blocks(vtext, "variable"):
-        desc = unquote(attr(body, "description") or "")
+        desc = text_value(attr(body, "description"))
         typ = attr(body, "type") or "any"
         default = attr(body, "default")
         rows.append((default is not None, name, desc, typ, default))
@@ -179,12 +224,12 @@ def render(folder):
            "|------|-------------|------|---------|:--------:|"]
     for has_def, name, desc, typ, default in rows:
         out.append("| %s | %s | %s | %s | %s |" % (
-            "`%s`" % name, text_cell(desc), code(typ),
+            "`%s`" % name, prose_cell(desc), code(typ),
             code(default) if has_def else "n/a", "no" if has_def else "yes"))
     out += ["", "## Outputs", "", "| Name | Description |", "|------|-------------|"]
     for name, body in sorted(blocks(otext, "output")):
-        desc = unquote(attr(body, "description") or "")
-        out.append("| `%s` | %s |" % (name, text_cell(desc)))
+        desc = text_value(attr(body, "description"))
+        out.append("| `%s` | %s |" % (name, prose_cell(desc)))
     return "\n".join(out)
 
 
