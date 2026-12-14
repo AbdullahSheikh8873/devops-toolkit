@@ -58,7 +58,6 @@ resource "azurerm_storage_account" "func" {
   #checkov:skip=CKV2_AZURE_1:Platform-managed keys encrypt at rest; customer-managed keys need a Key Vault, out of scope here.
   #checkov:skip=CKV2_AZURE_33:Private endpoints need VNet integration + private DNS; use virtual_network_subnet_id and add them for production.
   #checkov:skip=CKV_AZURE_59:The Functions platform reaches the account over its public endpoint unless private endpoints are added.
-  #checkov:skip=CKV_AZURE_35:Network rules that deny by default break the Functions host without private endpoints.
   #checkov:skip=CKV_AZURE_33:Queue logging needs a diagnostic setting to a workspace; Functions host queues hold no user data.
   #checkov:skip=CKV2_AZURE_40:Shared keys are only enabled for plan_type = Consumption, which cannot run without them (content file share).
   #checkov:skip=CKV2_AZURE_41:No SAS tokens are issued by this template.
@@ -152,7 +151,6 @@ resource "azurerm_role_assignment" "monitoring_metrics_publisher" {
 # Plan + function app: Flex Consumption (default)
 # ---------------------------------------------------------------------------
 resource "azurerm_service_plan" "this" {
-  #checkov:skip=CKV_AZURE_211:Serverless plans (FC1 / Y1) are the point of this template.
   #checkov:skip=CKV_AZURE_212:Serverless plans scale instances automatically.
   #checkov:skip=CKV_AZURE_225:Zone redundancy is not offered for the serverless default; available on Flex Consumption in some regions.
   name                = "asp-${local.name_suffix}"
@@ -214,7 +212,6 @@ resource "azurerm_function_app_flex_consumption" "this" {
 # ---------------------------------------------------------------------------
 resource "azurerm_linux_function_app" "this" {
   #checkov:skip=CKV_AZURE_221:An HTTP API reachable from the internet is the purpose of the sample.
-  #checkov:skip=CKV_AZURE_70:https_only is set to true; the check does not resolve it for Function Apps on this provider version.
   count = local.flex ? 0 : 1
 
   name                = "func-${local.name_suffix}"

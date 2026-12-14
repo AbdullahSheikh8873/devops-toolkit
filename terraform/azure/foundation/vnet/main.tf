@@ -45,7 +45,6 @@ resource "azurerm_virtual_network" "this" {
 
 # Separate subnet resources (not inline blocks) so subnets can be added or removed independently.
 resource "azurerm_subnet" "this" {
-  #checkov:skip=CKV2_AZURE_31:NSGs are created and associated by foundation/nsg (AzureBastionSubnet / AppGatewaySubnet need service-specific rules).
   for_each = var.subnets
 
   name                              = local.subnet_names[each.key]

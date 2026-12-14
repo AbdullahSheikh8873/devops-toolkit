@@ -123,7 +123,6 @@ resource "azurerm_network_security_group" "this" {
 
 # Separate rule resources (not inline security_rule blocks), so rules can be changed one by one.
 resource "azurerm_network_security_rule" "this" {
-  #checkov:skip=CKV_AZURE_160:Port 80 from the internet is only opened by allow_http_https_inbound for a public web tier (HTTP -> HTTPS redirect).
   for_each = local.rules
 
   name                        = each.value.name

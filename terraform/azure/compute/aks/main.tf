@@ -54,15 +54,12 @@ resource "azurerm_role_assignment" "aks_subnet" {
 # AKS cluster
 # ---------------------------------------------------------------------------
 resource "azurerm_kubernetes_cluster" "this" {
-  #checkov:skip=CKV_AZURE_6:API server is public with Entra ID auth; set api_server_authorized_ip_ranges or private_cluster_enabled for production.
   #checkov:skip=CKV_AZURE_115:Private clusters need a jump host / VPN; it is a variable (private_cluster_enabled).
   #checkov:skip=CKV_AZURE_116:Azure Policy add-on costs node resources on a 1-node practice cluster; it is a variable (azure_policy_enabled).
   #checkov:skip=CKV_AZURE_117:Customer-managed disk encryption needs a Disk Encryption Set + Key Vault; disks are encrypted with platform keys.
   #checkov:skip=CKV_AZURE_170:The Free tier is the cost-saving default; set sku_tier = "Standard" for the uptime SLA.
-  #checkov:skip=CKV_AZURE_172:Secrets Store CSI driver is optional (key_vault_secrets_provider_enabled); rotation is on when it is enabled.
   #checkov:skip=CKV_AZURE_226:Ephemeral OS disks need a VM size with a large enough cache/temp disk; B2als_v2 has none.
   #checkov:skip=CKV_AZURE_227:Encryption at host needs a per-subscription feature registration; it is a variable (host_encryption_enabled).
-  #checkov:skip=CKV_AZURE_4:Container Insights is billed per GB; it turns on when log_analytics_workspace_id is set.
   #checkov:skip=CKV_AZURE_168:max_pods comes from system_node_pool (default 110, validation enforces >= 50); checkov cannot resolve optional() defaults.
   #checkov:skip=CKV_AZURE_232:With a single node pool the system pool must also run workloads; enable_user_node_pool taints it CriticalAddonsOnly.
   name                = "aks-${local.name_suffix}"
@@ -178,7 +175,6 @@ resource "azurerm_kubernetes_cluster" "this" {
 # Optional user node pool
 # ---------------------------------------------------------------------------
 resource "azurerm_kubernetes_cluster_node_pool" "user" {
-  #checkov:skip=CKV_AZURE_227:Encryption at host needs a per-subscription feature registration; it is a variable (host_encryption_enabled).
   count = var.enable_user_node_pool ? 1 : 0
 
   name                    = var.user_node_pool.name

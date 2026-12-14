@@ -54,7 +54,6 @@ resource "azurerm_linux_web_app" "this" {
   #checkov:skip=CKV_AZURE_17:Client certificates (mTLS) are app-specific and break normal browser access.
   #checkov:skip=CKV_AZURE_88:Azure Files storage mounts are not used by this template.
   #checkov:skip=CKV_AZURE_222:A public web app is the purpose of this template; restrict it with ip_restrictions or put Front Door in front.
-  #checkov:skip=CKV_AZURE_16:Entra ID registration is covered by the managed identity (CKV_AZURE_71); Easy Auth is app-specific.
   #checkov:skip=CKV_AZURE_214:always_on is true on every SKU except F1, which does not support it; checkov cannot evaluate the expression.
   name                = "app-${local.name_suffix}"
   resource_group_name = local.resource_group_name
