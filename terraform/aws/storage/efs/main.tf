@@ -16,7 +16,6 @@ locals {
 # File system
 # ---------------------------------------------------------------------------
 resource "aws_efs_file_system" "this" {
-  #checkov:skip=CKV_AWS_184:Encrypted with the AWS-managed aws/elasticfilesystem key by default; kms_key_arn switches to a customer-managed key.
   creation_token                  = local.fs_name
   encrypted                       = true
   kms_key_id                      = var.kms_key_arn

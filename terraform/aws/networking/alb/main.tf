@@ -12,7 +12,6 @@ locals {
 # Application Load Balancer
 # ---------------------------------------------------------------------------
 resource "aws_lb" "this" {
-  #checkov:skip=CKV_AWS_91:Access logs need an S3 bucket and cost storage; enable_access_logs creates one.
   #checkov:skip=CKV_AWS_150:Deletion protection blocks lab cleanup; enable_deletion_protection turns it on.
   #checkov:skip=CKV2_AWS_28:WAF is attached from terraform/aws/security/waf (Phase 4); its cost is opt-in.
   name                       = local.alb_name
@@ -77,8 +76,6 @@ resource "aws_lb_target_group" "this" {
 # Listeners: HTTP forwards (no certificate) or redirects to HTTPS (certificate set)
 # ---------------------------------------------------------------------------
 resource "aws_lb_listener" "http" {
-  #checkov:skip=CKV_AWS_2:HTTP forwards only while no certificate_arn is set; with a certificate it redirects to HTTPS.
-  #checkov:skip=CKV_AWS_103:TLS policy applies to the HTTPS listener; this one is plain HTTP or a redirect.
   load_balancer_arn = aws_lb.this.arn
   port              = 80
   protocol          = "HTTP"

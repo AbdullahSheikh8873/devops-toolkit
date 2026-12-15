@@ -24,8 +24,6 @@ locals {
 # Log groups
 # ---------------------------------------------------------------------------
 resource "aws_cloudwatch_log_group" "this" {
-  #checkov:skip=CKV_AWS_338:1-year retention is a cost decision; retention_in_days per log group sets it (14 days by default).
-  #checkov:skip=CKV_AWS_158:CloudWatch Logs encrypts with an AWS-owned key by default; kms_key_arn per log group adds a customer-managed key.
   for_each = var.log_groups
 
   name              = "/${var.project}/${var.environment}/${each.key}"

@@ -16,17 +16,12 @@ data "archive_file" "this" {
 # Created before the function so Lambda cannot create it first without retention.
 resource "aws_cloudwatch_log_group" "this" {
   #checkov:skip=CKV_AWS_338:1-year retention is a cost decision; log_retention_days sets it (14 days by default).
-  #checkov:skip=CKV_AWS_158:CloudWatch Logs encrypts with an AWS-owned key by default; log_kms_key_arn adds a customer-managed key.
   name              = "/aws/lambda/${local.function_name}"
   retention_in_days = var.log_retention_days
   kms_key_id        = var.log_kms_key_arn
 }
 
 resource "aws_lambda_function" "this" {
-  #checkov:skip=CKV_AWS_50:X-Ray tracing is opt-in to keep the default free; set tracing_mode = "Active".
-  #checkov:skip=CKV_AWS_116:A dead-letter target only applies to async invocations; dead_letter_target_arn sets one.
-  #checkov:skip=CKV_AWS_117:VPC access is optional; set subnet_ids only when the function must reach private resources.
-  #checkov:skip=CKV_AWS_173:Environment variables are encrypted with the AWS-managed key by default; kms_key_arn adds a customer-managed key.
   #checkov:skip=CKV_AWS_272:Code signing needs an AWS Signer profile; out of scope for a template that zips local code.
   function_name                  = local.function_name
   description                    = "Sample Python function managed by Terraform."

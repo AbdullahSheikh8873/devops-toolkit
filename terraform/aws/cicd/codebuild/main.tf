@@ -30,7 +30,6 @@ resource "random_id" "suffix" {
 # ---------------------------------------------------------------------------
 resource "aws_cloudwatch_log_group" "this" {
   #checkov:skip=CKV_AWS_338:1-year retention is a cost decision; log_retention_days sets it (14 days by default).
-  #checkov:skip=CKV_AWS_158:CloudWatch Logs encrypts with an AWS-owned key by default; log_kms_key_arn adds a customer-managed key.
   name              = "/aws/codebuild/${local.project_name}"
   retention_in_days = var.log_retention_days
   kms_key_id        = var.log_kms_key_arn
@@ -134,7 +133,6 @@ resource "aws_s3_bucket_policy" "cache" {
 # ---------------------------------------------------------------------------
 resource "aws_codebuild_project" "this" {
   #checkov:skip=CKV_AWS_316:Privileged mode is required to run the Docker daemon for image builds; privileged_mode = false for non-Docker builds.
-  #checkov:skip=CKV_AWS_147:Artifacts use the AWS-managed aws/s3 key by default; encryption_key_arn switches to a customer-managed key.
   name           = local.project_name
   description    = "Builds a Docker image and pushes it to ${var.ecr_repository_url}."
   service_role   = aws_iam_role.this.arn

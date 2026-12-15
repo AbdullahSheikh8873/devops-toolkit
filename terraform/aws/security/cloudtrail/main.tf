@@ -26,7 +26,6 @@ resource "random_id" "suffix" {
 resource "aws_s3_bucket" "logs" {
   #checkov:skip=CKV_AWS_18:Server access logging needs a second log bucket; add one for CIS 3.6 compliance in production.
   #checkov:skip=CKV_AWS_144:Cross-region replication doubles cost; the trail itself is multi-region.
-  #checkov:skip=CKV_AWS_145:SSE-S3 is the free default; kms_key_arn encrypts log files with SSE-KMS.
   #checkov:skip=CKV2_AWS_62:Event notifications are not needed for an audit log bucket.
   bucket        = local.bucket_name
   force_destroy = var.force_destroy
@@ -201,7 +200,6 @@ resource "aws_s3_bucket_policy" "logs" {
 # ---------------------------------------------------------------------------
 resource "aws_cloudwatch_log_group" "trail" {
   #checkov:skip=CKV_AWS_338:The S3 bucket is the long-term archive; the log group is for near-real-time alerts (cloudwatch_log_retention_days, 90 by default).
-  #checkov:skip=CKV_AWS_158:CloudWatch Logs encrypts with an AWS-owned key by default; cloudwatch_kms_key_arn adds a customer-managed key.
   count = var.enable_cloudwatch_logs ? 1 : 0
 
   name              = "/aws/cloudtrail/${local.trail_name}"
@@ -255,7 +253,6 @@ resource "aws_iam_role_policy" "cloudtrail_logs" {
 # Trail
 # ---------------------------------------------------------------------------
 resource "aws_cloudtrail" "this" {
-  #checkov:skip=CKV_AWS_35:SSE-S3 by default so no key policy is needed; kms_key_arn turns on SSE-KMS for log files.
   #checkov:skip=CKV_AWS_252:SNS notifications for every log file are rarely useful; alert through CloudWatch Logs metric filters instead.
   name                          = local.trail_name
   s3_bucket_name                = aws_s3_bucket.logs.id

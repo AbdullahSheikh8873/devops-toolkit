@@ -27,7 +27,6 @@ resource "aws_codestarconnections_connection" "github" {
 # Pipeline
 # ---------------------------------------------------------------------------
 resource "aws_codepipeline" "this" {
-  #checkov:skip=CKV_AWS_219:Artifacts use the AWS-managed aws/s3 key by default; kms_key_arn switches to a customer-managed key.
   name           = local.pipeline_name
   pipeline_type  = "V2"
   execution_mode = var.execution_mode

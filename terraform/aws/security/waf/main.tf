@@ -30,7 +30,6 @@ resource "aws_wafv2_ip_set" "blocked" {
 # ---------------------------------------------------------------------------
 resource "aws_wafv2_web_acl" "this" {
   #checkov:skip=CKV_AWS_192:AWSManagedRulesKnownBadInputsRuleSet (Log4j) is in the default managed_rule_groups; checkov cannot read rules built from a variable.
-  #checkov:skip=CKV2_AWS_76:Log4j protection comes from AWSManagedRulesKnownBadInputsRuleSet in the default managed_rule_groups.
   name        = local.acl_name
   description = "Web ACL for ${local.name_prefix}: managed rule groups + rate limit."
   scope       = var.scope
@@ -160,7 +159,6 @@ resource "aws_wafv2_web_acl" "this" {
 # ---------------------------------------------------------------------------
 resource "aws_cloudwatch_log_group" "waf" {
   #checkov:skip=CKV_AWS_338:1-year retention is a cost decision; log_retention_days sets it (14 days by default).
-  #checkov:skip=CKV_AWS_158:CloudWatch Logs encrypts with an AWS-owned key by default; log_kms_key_arn adds a customer-managed key.
   count = var.enable_logging ? 1 : 0
 
   name              = local.log_group_name

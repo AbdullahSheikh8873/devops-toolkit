@@ -9,7 +9,6 @@ resource "aws_s3_bucket" "site" {
   #checkov:skip=CKV_AWS_18:Server access logging needs a second log bucket; CloudFront is the only reader.
   #checkov:skip=CKV_AWS_144:Cross-region replication doubles cost; CloudFront already caches globally.
   #checkov:skip=CKV2_AWS_62:Event notifications are not needed for a static site bucket.
-  #checkov:skip=CKV_AWS_145:SSE-S3 by default so CloudFront needs no KMS key policy; kms_key_arn switches to SSE-KMS.
   bucket        = local.bucket_name
   force_destroy = var.force_destroy
 

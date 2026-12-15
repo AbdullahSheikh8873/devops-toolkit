@@ -178,7 +178,6 @@ resource "aws_s3_bucket_policy" "state" {
 # Optional DynamoDB lock table (Terraform < 1.10 only)
 # ---------------------------------------------------------------------------
 resource "aws_dynamodb_table" "lock" {
-  #checkov:skip=CKV_AWS_119:Lock items hold no data; the AWS-owned key is sufficient and free.
   count = var.create_dynamodb_lock_table ? 1 : 0
 
   name                        = local.lock_table

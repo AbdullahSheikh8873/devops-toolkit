@@ -16,7 +16,6 @@ data "aws_instance" "target" {
 # gp3 volume, always encrypted
 # ---------------------------------------------------------------------------
 resource "aws_ebs_volume" "this" {
-  #checkov:skip=CKV_AWS_189:Encrypted with the AWS-managed aws/ebs key by default; kms_key_arn switches to a customer-managed key.
   availability_zone = local.availability_zone
   type              = "gp3"
   size              = var.size

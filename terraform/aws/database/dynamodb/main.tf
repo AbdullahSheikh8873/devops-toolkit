@@ -13,7 +13,6 @@ locals {
 }
 
 resource "aws_dynamodb_table" "this" {
-  #checkov:skip=CKV_AWS_119:Encrypted with the AWS-managed aws/dynamodb key by default; kms_key_arn switches to a customer-managed key.
   name                        = local.table_name
   billing_mode                = var.billing_mode
   read_capacity               = local.provisioned ? var.read_capacity : null

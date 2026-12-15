@@ -72,12 +72,8 @@ resource "aws_cloudfront_response_headers_policy" "security" {
 # Distribution
 # ---------------------------------------------------------------------------
 resource "aws_cloudfront_distribution" "this" {
-  #checkov:skip=CKV_AWS_68:WAF costs at least ~$5/month; attach one from security/waf with web_acl_arn.
   #checkov:skip=CKV_AWS_86:Standard logging needs an ACL-enabled log bucket or a log delivery setup; out of scope for the template.
   #checkov:skip=CKV_AWS_310:A single S3 origin has nothing to fail over to.
-  #checkov:skip=CKV_AWS_374:Geo restriction is a business decision; geo_restriction configures it.
-  #checkov:skip=CKV2_AWS_32:The response headers policy is attached through response_headers_policy_id.
-  #checkov:skip=CKV2_AWS_42:The default *.cloudfront.net certificate is used until aliases and acm_certificate_arn are set.
   #checkov:skip=CKV2_AWS_47:Log4j protection comes with the WAF managed rules attached through web_acl_arn.
   enabled             = true
   comment             = "${local.name_prefix} static site from ${local.bucket_name}"

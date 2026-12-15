@@ -14,7 +14,6 @@ locals {
 # ---------------------------------------------------------------------------
 resource "aws_ecs_cluster" "this" {
   #checkov:skip=CKV_AWS_65:Container Insights is billed per task; enable_container_insights turns it on.
-  #checkov:skip=CKV_AWS_224:ECS Exec is off by default; when enabled its sessions are logged by SSM with the AWS-managed key.
   name = "${local.name_prefix}-cluster"
 
   setting {
@@ -43,7 +42,6 @@ resource "aws_ecs_cluster_capacity_providers" "this" {
 # ---------------------------------------------------------------------------
 resource "aws_cloudwatch_log_group" "this" {
   #checkov:skip=CKV_AWS_338:1-year retention is a cost decision; log_retention_days sets it (14 days by default).
-  #checkov:skip=CKV_AWS_158:CloudWatch Logs encrypts with an AWS-owned key by default; log_kms_key_arn adds a customer-managed key.
   name              = "/ecs/${local.name}"
   retention_in_days = var.log_retention_days
   kms_key_id        = var.log_kms_key_arn
@@ -53,7 +51,6 @@ resource "aws_cloudwatch_log_group" "this" {
 # Task definition
 # ---------------------------------------------------------------------------
 resource "aws_ecs_task_definition" "this" {
-  #checkov:skip=CKV_AWS_336:The default nginx image needs a writable filesystem; readonly_root_filesystem turns it on for images built for it.
   family                   = local.name
   requires_compatibilities = ["FARGATE"]
   network_mode             = "awsvpc"

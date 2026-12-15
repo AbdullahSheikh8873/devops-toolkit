@@ -101,7 +101,6 @@ resource "aws_security_group" "efs" {
 # ALB rules
 # ---------------------------------------------------------------------------
 resource "aws_vpc_security_group_ingress_rule" "alb_http_https" {
-  #checkov:skip=CKV_AWS_260:Public 80/443 on an internet-facing load balancer is intended (HTTP redirects to HTTPS).
   for_each = local.alb_ingress
 
   security_group_id = aws_security_group.alb.id
@@ -151,7 +150,6 @@ resource "aws_vpc_security_group_ingress_rule" "app_ssh_from_bastion" {
 }
 
 resource "aws_vpc_security_group_egress_rule" "app_all" {
-  #checkov:skip=CKV_AWS_382:App instances need outbound access for updates and APIs; narrow app_egress_cidrs_ipv4 in production.
   for_each = toset(var.app_egress_cidrs_ipv4)
 
   security_group_id = aws_security_group.app.id
@@ -175,7 +173,6 @@ resource "aws_vpc_security_group_ingress_rule" "bastion_ssh" {
 }
 
 resource "aws_vpc_security_group_egress_rule" "bastion_all" {
-  #checkov:skip=CKV_AWS_382:The bastion must reach private hosts and package mirrors; narrow app_egress_cidrs_ipv4 in production.
   for_each = toset(var.app_egress_cidrs_ipv4)
 
   security_group_id = aws_security_group.bastion.id

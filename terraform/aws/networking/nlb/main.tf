@@ -58,7 +58,6 @@ resource "aws_lb_target_group" "this" {
 # Listener
 # ---------------------------------------------------------------------------
 resource "aws_lb_listener" "this" {
-  #checkov:skip=CKV_AWS_2:NLB listeners are TCP pass-through by default (TLS ends at the target); listener_protocol = "TLS" terminates TLS here.
   load_balancer_arn = aws_lb.this.arn
   port              = var.listener_port
   protocol          = var.listener_protocol

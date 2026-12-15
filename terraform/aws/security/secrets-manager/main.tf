@@ -23,8 +23,6 @@ resource "random_password" "this" {
 # Secret
 # ---------------------------------------------------------------------------
 resource "aws_secretsmanager_secret" "this" {
-  #checkov:skip=CKV2_AWS_57:Rotation needs a rotation Lambda for the target system; rotation_lambda_arn turns it on.
-  #checkov:skip=CKV_AWS_149:Encrypted with the aws/secretsmanager key by default; kms_key_arn switches to a customer-managed key.
   name                    = local.secret_name
   description             = coalesce(var.description, "${local.name_prefix} ${var.name} credentials, managed by Terraform.")
   kms_key_id              = var.kms_key_arn

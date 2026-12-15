@@ -65,7 +65,6 @@ resource "aws_apigatewayv2_route" "this" {
 # ---------------------------------------------------------------------------
 resource "aws_cloudwatch_log_group" "access" {
   #checkov:skip=CKV_AWS_338:1-year retention is a cost decision; log_retention_days sets it (14 days by default).
-  #checkov:skip=CKV_AWS_158:CloudWatch Logs encrypts with an AWS-owned key by default; log_kms_key_arn adds a customer-managed key.
   name              = "/aws/apigateway/${local.name}/access"
   retention_in_days = var.log_retention_days
   kms_key_id        = var.log_kms_key_arn

@@ -9,7 +9,6 @@ resource "random_id" "suffix" {
 resource "aws_s3_bucket" "artifacts" {
   #checkov:skip=CKV_AWS_18:Access logging is not useful for short-lived pipeline artifacts.
   #checkov:skip=CKV_AWS_144:Cross-region replication is pointless for artifacts that expire after artifact_expiration_days.
-  #checkov:skip=CKV_AWS_145:SSE-S3 by default (CodePipeline still encrypts artifacts with aws/s3); kms_key_arn switches to SSE-KMS.
   #checkov:skip=CKV2_AWS_62:Event notifications are not needed; the pipeline is triggered by the GitHub connection.
   bucket        = "${local.pipeline_name}-artifacts-${random_id.suffix.hex}"
   force_destroy = var.force_destroy

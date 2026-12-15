@@ -79,7 +79,6 @@ resource "aws_db_instance" "this" {
   #checkov:skip=CKV_AWS_157:Multi-AZ doubles the cost; multi_az turns it on.
   #checkov:skip=CKV_AWS_293:Deletion protection blocks lab cleanup; deletion_protection turns it on.
   #checkov:skip=CKV_AWS_353:Performance Insights is opt-in (MySQL on db.t4g.micro does not support it); enable_performance_insights turns it on.
-  #checkov:skip=CKV_AWS_354:Performance Insights is off by default; when on it uses kms_key_arn or the aws/rds key.
   #checkov:skip=CKV_AWS_118:Enhanced Monitoring is billed through CloudWatch Logs; monitoring_interval turns it on.
   identifier     = local.identifier
   engine         = var.engine

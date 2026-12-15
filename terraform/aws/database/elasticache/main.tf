@@ -18,7 +18,6 @@ resource "random_password" "auth_token" {
 
 resource "aws_secretsmanager_secret" "auth" {
   #checkov:skip=CKV2_AWS_57:Rotating an ElastiCache auth token needs a custom Lambda and a client-side rollout; rotate by tainting random_password.auth_token (auth_token_update_strategy = ROTATE keeps old clients working).
-  #checkov:skip=CKV_AWS_149:Encrypted with the aws/secretsmanager key by default; kms_key_arn switches to a customer-managed key.
   name                    = "${local.replication_group_id}-auth"
   description             = "Auth token and endpoint of the ${local.replication_group_id} cache"
   kms_key_id              = var.kms_key_arn
@@ -45,8 +44,6 @@ resource "aws_elasticache_subnet_group" "this" {
 }
 
 resource "aws_cloudwatch_log_group" "slow" {
-  #checkov:skip=CKV_AWS_338:1-year retention is a cost decision; log_retention_days sets it (14 days by default).
-  #checkov:skip=CKV_AWS_158:CloudWatch Logs encrypts with an AWS-owned key by default.
   count = var.enable_slow_log ? 1 : 0
 
   name              = "/aws/elasticache/${local.replication_group_id}/slow-log"

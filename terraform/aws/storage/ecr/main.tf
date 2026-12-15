@@ -42,7 +42,6 @@ locals {
 # Repositories
 # ---------------------------------------------------------------------------
 resource "aws_ecr_repository" "this" {
-  #checkov:skip=CKV_AWS_136:Images are encrypted with AES256 by default; kms_key_arn switches to a customer-managed key.
   for_each = toset(var.repository_names)
 
   name                 = "${local.name_prefix}/${each.value}"

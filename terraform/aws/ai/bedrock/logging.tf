@@ -147,7 +147,6 @@ resource "aws_s3_bucket_policy" "invocation_logs" {
 
 resource "aws_cloudwatch_log_group" "invocation_logs" {
   #checkov:skip=CKV_AWS_338:1-year retention is a cost decision; log_retention_days sets it (14 days by default).
-  #checkov:skip=CKV_AWS_158:CloudWatch Logs encrypts with an AWS-owned key by default; log_kms_key_arn adds a customer-managed key.
   count = var.enable_invocation_logging ? 1 : 0
 
   name              = "/aws/bedrock/${local.name_prefix}/model-invocations"
