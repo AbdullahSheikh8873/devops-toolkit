@@ -372,6 +372,7 @@ tflint --config "$(git rev-parse --show-toplevel)/.tflint.hcl"
 | Checkov | `.pre-commit-config.yaml` | static security scan |
 | ansible-lint | `ansible/.ansible-lint`, `.pre-commit-config.yaml`, CI | Ansible (Phase 7) |
 | Molecule (+ docker driver) | `ansible/roles/<role>/molecule/default/` | Ansible role tests, CI |
+| promtool, amtool, loki, alloy, blackbox_exporter (from their images), helm | `monitoring/validate.sh` | Monitoring (Phase 8), CI |
 | GitHub Actions | `.github/workflows/*.yml` | CI, validation only |
 
 Sections for Ansible (Phase 7) and Monitoring (Phase 8) rules are appended below by those phases.
@@ -469,3 +470,83 @@ make molecule ROLE=<role>     # Docker: syntax, create, check mode, converge, id
 
 - Fix **every** lint and syntax error. Never run playbooks against real hosts during validation.
 - CI (`.github/workflows/ansible-ci.yml`) runs `ansible-lint`, the syntax checks and Molecule for a set of roles on every change under `ansible/`.
+
+---
+
+## 8. MONITORING RULES
+
+`monitoring/` holds one Docker Compose stack and the Helm values for the same tools on Kubernetes.
+
+### 8.1 Layout
+
+```text
+monitoring/
+├── docker-compose/
+│   ├── docker-compose.yml  .env.example
+│   ├── prometheus/    prometheus.yml, rules/*.yml, tests/*.yml, targets/<job>/*.yml
+│   ├── alertmanager/  alertmanager.yml, templates/*.tmpl
+│   ├── blackbox/  loki/  alloy/
+│   └── grafana/provisioning/  datasources/, dashboards/provider.yml, dashboards/json/*.json
+├── kubernetes/<chart>/  values.yaml + install.sh     # kube-prometheus-stack, loki, alloy; examples/
+├── exporters/README.md
+├── validate.sh
+└── README.md
+```
+
+### 8.2 Versions
+
+- Every image is pinned to an exact version (`v3.13.7`), never `latest`, `v3` or no tag. Chart versions are pinned as
+  `CHART_VERSION` in each `install.sh`. Before a bump, read the upstream changelog and run `validate.sh`.
+- Prometheus follows the **LTS** line, the same one as the Ansible `prometheus` role. Everything else: latest stable.
+- Logs are collected with **Grafana Alloy**. Promtail is end-of-life and not used.
+- Current registries: cAdvisor from `ghcr.io/google/cadvisor`, the Loki chart from `grafana-community`.
+
+### 8.3 Docker Compose
+
+- Every service has `restart: unless-stopped`, log rotation, `no-new-privileges`, a memory limit and a healthcheck.
+  Drop all capabilities and add back only what is needed, with a comment. A missing healthcheck needs a comment and a
+  replacement (Loki: blackbox probe on `/ready`, because its image has no shell).
+- One bridge network. Only UIs are published, on `${BIND_ADDRESS:-127.0.0.1}`.
+- State lives in named volumes, configuration in read-only bind mounts.
+
+### 8.4 Labels: the contract between metrics, logs, alerts and Ansible
+
+- node_exporter targets always have `job="node"`, port 9100 and `instance` = the Ansible inventory host name (or the VM
+  name), never `ip:port`. Logs carry the same value as `host`.
+- Other exporters set `job` to the service (`mysql`, `postgresql`, `redis`, `nginx`). Probes use `blackbox-<type>`.
+- New targets go into `targets/<job>/` files (file_sd), not into `prometheus.yml`.
+- Loki labels stay low-cardinality: no IDs, paths, users or IP addresses as labels.
+
+### 8.5 Alerts and rules
+
+- Alert names are CamelCase. Every alert has a `severity` label (`critical` = act now, `warning` = act today, `info`,
+  `none`) and `summary` + `description` annotations. Severity alone decides the route.
+- `for` is set unless the expression already looks back over a window.
+- Recording rules are named `level:metric:operation`; ratios are 0-1.
+- Every alert with non-trivial logic has a `promtool test rules` case, including one that must **not** fire.
+- The node alerts are identical in `rules/node-alerts.yml`, the Ansible role's `prometheus_alert_rules` and the
+  kube-prometheus-stack values. `validate.sh` compares them: change all three together.
+
+### 8.6 Dashboards
+
+- Provisioned from JSON in Git and read-only in the UI. File name = dashboard title in kebab-case, stable `uid`, `id: null`.
+- Data sources are referenced by the fixed uids `prometheus`, `loki` and `alertmanager`, in Compose and Kubernetes.
+- One unit per panel, no dual axes. Red, orange and green only mean state. Panels say why they can be empty (`noValue`).
+- Community dashboards keep their licence and source revision (`dashboards/README.md`).
+
+### 8.7 Secrets
+
+- Only in `.env` (gitignored) and Kubernetes Secrets. `.env.example` holds `CHANGE_ME` placeholders.
+- Passed as files (Compose `secrets`, `*_file` options) wherever the tool supports it.
+- Prometheus, Alertmanager, Loki and Alloy have no login: never expose them publicly.
+
+### 8.8 Validation (end of every phase that touches `monitoring/`)
+
+```bash
+./monitoring/validate.sh      # compose config, promtool, amtool, loki, alloy, blackbox, dashboards, helm if installed
+```
+
+- Config checks run from the images pinned in `docker-compose.yml`, so no local promtool or amtool is needed.
+- After changing images or wiring, also start the stack once, check that every Prometheus target is up, and remove it
+  with `docker compose down -v`.
+- CI (`.github/workflows/monitoring-ci.yml`) runs the same script with helm required. It never starts the stack.

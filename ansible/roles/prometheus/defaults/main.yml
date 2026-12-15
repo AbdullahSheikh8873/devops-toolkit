@@ -26,7 +26,8 @@ prometheus_alertmanager_targets: []
 prometheus_scrape_configs: []
 
 # Alerting rules (/etc/prometheus/rules/ansible.yml). Prometheus templates ({{ $labels.x }}) sit inside
-# {% raw %}...{% endraw %} so Ansible passes them through unchanged.
+# {% raw %}...{% endraw %} so Ansible passes them through unchanged. Names, expressions and severities are the same
+# as monitoring/docker-compose/prometheus/rules/node-alerts.yml (checked by monitoring/validate.sh).
 prometheus_alert_rules:
   - alert: InstanceDown
     expr: up == 0
@@ -35,27 +36,34 @@ prometheus_alert_rules:
       severity: critical
     annotations:
       summary: "{% raw %}{{ $labels.instance }} ({{ $labels.job }}) is down{% endraw %}"
-  - alert: HostHighCpu
+  - alert: HighCPU
     expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 90
     for: 15m
     labels:
       severity: warning
     annotations:
       summary: "{% raw %}CPU above 90 % on {{ $labels.instance }}{% endraw %}"
-  - alert: HostLowMemory
+  - alert: HighMemory
     expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
     for: 10m
     labels:
       severity: warning
     annotations:
       summary: "{% raw %}Less than 10 % memory available on {{ $labels.instance }}{% endraw %}"
-  - alert: HostDiskWillFillIn4Hours
+  - alert: DiskWillFillIn4h
     expr: predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"}[1h], 4 * 3600) < 0
     for: 10m
     labels:
       severity: warning
     annotations:
       summary: "{% raw %}{{ $labels.mountpoint }} on {{ $labels.instance }} fills up within 4 hours{% endraw %}"
+  - alert: HighLoad
+    expr: node_load15 / count without (cpu, mode) (node_cpu_seconds_total{mode="idle"}) > 1.5
+    for: 15m
+    labels:
+      severity: warning
+    annotations:
+      summary: "{% raw %}High load on {{ $labels.instance }}{% endraw %}"
 
 # Extra command-line flags, e.g. ["--web.enable-lifecycle"].
 prometheus_extra_args: []

@@ -1,0 +1,11 @@
+# Any other exporter or application with a /metrics endpoint. Copy to services.yml.
+# `job` overrides the scrape job name ("services"). Exporter setup: ../../../../exporters/README.md
+- targets: ["mysqld-exporter:9104"]
+  labels:
+    job: mysql
+    instance: db-01
+
+- targets: ["postgres-exporter:9187"]
+  labels:
+    job: postgresql
+    instance: db-02

@@ -1,0 +1,70 @@
+# Loki in monolithic (single-binary) mode: one pod with a local volume, for small clusters (a few GB of logs a day).
+# Chart: grafana-community/loki, where the Loki chart moved in March 2026. Version: see install.sh.
+deploymentMode: Monolithic
+
+loki:
+  # Single tenant. Loki has no login of its own: keep it inside the cluster.
+  auth_enabled: false
+  commonConfig:
+    replication_factor: 1
+  storage:
+    # For more than one replica switch to S3 / Azure Blob; `filesystem` only works with a single pod.
+    type: filesystem
+  schemaConfig:
+    configs:
+      - from: "2024-04-01"
+        store: tsdb
+        object_store: filesystem
+        schema: v13
+        index:
+          prefix: loki_index_
+          period: 24h
+  limits_config:
+    retention_period: 168h
+    allow_structured_metadata: true
+    volume_enabled: true
+  # Retention is off by default in Loki: without this the volume fills up.
+  compactor:
+    retention_enabled: true
+    delete_request_store: filesystem
+  analytics:
+    reporting_enabled: false
+
+singleBinary:
+  replicas: 1
+  persistence:
+    enabled: true
+    size: 10Gi
+    # storageClass: gp3        # EKS; managed-csi on AKS. Unset = the cluster default class
+  resources:
+    requests:
+      cpu: 100m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+# The other deployment modes are off.
+read:
+  replicas: 0
+write:
+  replicas: 0
+backend:
+  replicas: 0
+
+# Not needed for one pod: Grafana and Alloy talk to the `loki` Service directly, without the nginx gateway,
+# memcached or the canary.
+gateway:
+  enabled: false
+chunksCache:
+  enabled: false
+resultsCache:
+  enabled: false
+lokiCanary:
+  enabled: false
+test:
+  enabled: false
+
+# Let the Prometheus Operator scrape Loki itself.
+monitoring:
+  serviceMonitor:
+    enabled: true

@@ -1,0 +1,15 @@
+# Tells Prometheus to scrape every pod behind the sample-app Service.
+# No `release:` label is needed, because values.yaml sets serviceMonitorSelectorNilUsesHelmValues: false.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: sample-app
+  namespace: sample-app
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: sample-app
+  endpoints:
+    - port: http # the port NAME in the Service, not the number
+      path: /metrics
+      interval: 30s

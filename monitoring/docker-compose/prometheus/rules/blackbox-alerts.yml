@@ -1,0 +1,31 @@
+# Alerts on the blackbox probes (jobs blackbox-http, blackbox-tcp, blackbox-icmp).
+groups:
+  - name: blackbox-alerts
+    rules:
+      - alert: EndpointDown
+        expr: probe_success == 0
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "{{ $labels.instance }} is not responding"
+          description: "The {{ $labels.job }} probe of {{ $labels.instance }} has failed for 2 minutes."
+
+      - alert: EndpointSlow
+        expr: avg_over_time(probe_duration_seconds{job="blackbox-http"}[5m]) > 2
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "{{ $labels.instance }} is slow"
+          description: "{{ $labels.instance }} took {{ $value | humanizeDuration }} on average over the last 5 minutes (threshold 2s)."
+
+      # Let's Encrypt certificates renew 30 days before expiry, so 14 days left means renewal is failing.
+      - alert: SSLCertExpiringSoon
+        expr: probe_ssl_earliest_cert_expiry - time() < 14 * 86400
+        for: 1h
+        labels:
+          severity: warning
+        annotations:
+          summary: "TLS certificate of {{ $labels.instance }} expires soon"
+          description: "The certificate of {{ $labels.instance }} expires in {{ $value | humanizeDuration }}. Check the renewal job (certbot timer, ACM, Key Vault)."

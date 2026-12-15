@@ -1,0 +1,31 @@
+# Alerts for the sample app. `severity` drives the routing in kube-prometheus-stack/values.yaml.
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: sample-app
+  namespace: sample-app
+spec:
+  groups:
+    - name: sample-app
+      rules:
+        - alert: SampleAppDown
+          expr: absent(up{namespace="sample-app", job="sample-app"} == 1)
+          for: 5m
+          labels:
+            severity: critical
+            namespace: sample-app
+          annotations:
+            summary: "No sample-app pod is being scraped"
+            description: "Prometheus has had no healthy sample-app target for 5 minutes."
+
+        - alert: SampleAppHighErrorRate
+          expr: |
+            sum by (namespace) (rate(http_requests_total{namespace="sample-app", code=~"5.."}[5m]))
+              / sum by (namespace) (rate(http_requests_total{namespace="sample-app"}[5m]))
+              > 0.05
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "More than 5 % of sample-app requests fail"
+            description: "{{ $value | humanizePercentage }} of the requests returned a 5xx status over the last 5 minutes."

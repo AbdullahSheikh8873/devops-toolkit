@@ -1,0 +1,51 @@
+# The monitoring stack watching itself: a broken config or a dead Slack webhook must not go unnoticed.
+groups:
+  - name: stack-alerts
+    rules:
+      # Always firing. Route it to a dead man's switch (healthchecks.io, PagerDuty, ...) that alerts when it STOPS.
+      - alert: Watchdog
+        expr: vector(1)
+        labels:
+          severity: none
+        annotations:
+          summary: "Alerting pipeline heartbeat"
+          description: "This alert always fires. If it stops arriving, Prometheus or Alertmanager is broken."
+
+      - alert: PrometheusConfigReloadFailed
+        expr: prometheus_config_last_reload_successful == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Prometheus could not reload its configuration"
+          description: "Prometheus still runs with the old configuration. Run `promtool check config` (see validate.sh)."
+
+      - alert: PrometheusRuleEvaluationFailing
+        expr: increase(prometheus_rule_evaluation_failures_total[5m]) > 0
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Prometheus rule evaluation is failing"
+          description: "Rules in {{ $labels.rule_group }} fail to evaluate, so some alerts may never fire."
+
+      - alert: AlertmanagerConfigReloadFailed
+        expr: alertmanager_config_last_reload_successful == 0
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Alertmanager could not reload its configuration"
+          description: "Alertmanager still runs with the old configuration. Run `amtool check-config` (see validate.sh)."
+
+      - alert: AlertmanagerNotificationsFailing
+        expr: |
+          sum by (instance, integration) (rate(alertmanager_notifications_failed_total[5m]))
+            / sum by (instance, integration) (rate(alertmanager_notifications_total[5m]))
+            > 0.1
+        for: 10m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Alertmanager cannot send {{ $labels.integration }} notifications"
+          description: "{{ $value | humanizePercentage }} of the {{ $labels.integration }} notifications fail. Check the webhook or SMTP settings in .env and alertmanager.yml."

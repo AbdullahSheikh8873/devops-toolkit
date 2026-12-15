@@ -1,0 +1,51 @@
+# Monitoring CI: static validation of monitoring/ with the same script used locally (monitoring/validate.sh).
+# Validation only: it never runs `docker compose up` and never talks to a cluster. Tools such as promtool and amtool
+# run from the images pinned in docker-compose.yml.
+name: Monitoring CI
+
+on:
+  pull_request:
+    paths:
+      - "monitoring/**"
+      # Its alert rules must stay identical to the ones in monitoring/.
+      - "ansible/roles/prometheus/defaults/main.yml"
+      - ".github/workflows/monitoring-ci.yml"
+  push:
+    branches: [main]
+    paths:
+      - "monitoring/**"
+      - "ansible/roles/prometheus/defaults/main.yml"
+      - ".github/workflows/monitoring-ci.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: monitoring-ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  HELM_VERSION: "v4.3.3"
+
+jobs:
+  validate:
+    name: Validate monitoring stack
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: azure/setup-helm@v5
+        with:
+          version: ${{ env.HELM_VERSION }}
+
+      - name: yamllint
+        run: |
+          yamllint -d '{extends: relaxed, rules: {line-length: disable}}' monitoring .github/workflows/monitoring-ci.yml
+
+      - name: validate.sh
+        run: ./monitoring/validate.sh
+        env:
+          # Fail instead of skipping the chart checks if helm is missing.
+          REQUIRE_HELM: "1"

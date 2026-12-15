@@ -1,0 +1,248 @@
+# Prometheus + Alertmanager + Grafana + Loki + Alloy on one Docker host.
+#
+#   cp .env.example .env      # set the Grafana password, Slack webhook and SMTP password
+#   docker compose up -d
+#
+# Every image is pinned to an exact version. Upgrade on purpose: bump the tag, run ../validate.sh, then
+# `docker compose up -d`. UIs are published on BIND_ADDRESS (127.0.0.1 by default), never on every interface.
+name: monitoring
+
+x-defaults: &defaults
+  restart: unless-stopped
+  networks: [monitoring]
+  security_opt: ["no-new-privileges:true"]
+  # Without rotation, json-file logs grow until the disk is full.
+  logging:
+    driver: json-file
+    options:
+      max-size: 10m
+      max-file: "3"
+
+services:
+  prometheus:
+    <<: *defaults
+    # 3.13 is the LTS line, the same one the Ansible `prometheus` role installs.
+    image: prom/prometheus:v3.13.7
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION_TIME:-15d}
+      - --storage.tsdb.retention.size=${PROMETHEUS_RETENTION_SIZE:-10GB}
+      # Allows `curl -X POST http://127.0.0.1:9090/-/reload`. Safe only while 9090 stays private.
+      - --web.enable-lifecycle
+    cap_drop: [ALL]
+    mem_limit: 2g
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:9090:9090"
+    extra_hosts:
+      # Lets Prometheus scrape exporters installed on this host itself, e.g. by the Ansible node_exporter role.
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./prometheus:/etc/prometheus:ro
+      - prometheus_data:/prometheus
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9090/-/healthy"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  alertmanager:
+    <<: *defaults
+    image: prom/alertmanager:v0.35.1
+    command:
+      - --config.file=/etc/alertmanager/alertmanager.yml
+      - --storage.path=/alertmanager
+      # Single instance: turn off the cluster gossip listener (port 9094).
+      - --cluster.listen-address=
+    cap_drop: [ALL]
+    mem_limit: 256m
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:9093:9093"
+    volumes:
+      - ./alertmanager:/etc/alertmanager:ro
+      - alertmanager_data:/alertmanager
+    secrets: [slack_webhook_url, smtp_password]
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9093/-/healthy"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  grafana:
+    <<: *defaults
+    image: grafana/grafana:13.4.0
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      # Read from a file so the password does not show up in `docker inspect`.
+      # Only applied when Grafana creates its database; later: `grafana cli admin reset-admin-password`.
+      GF_SECURITY_ADMIN_PASSWORD__FILE: /run/secrets/grafana_admin_password
+      GF_SERVER_ROOT_URL: ${GRAFANA_ROOT_URL:-http://localhost:3000/}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_ANALYTICS_CHECK_FOR_PLUGIN_UPDATES: "false"
+      # Do not download extra plugins from grafana.com at startup.
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    cap_drop: [ALL]
+    mem_limit: 1g
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:3000:3000"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana_data:/var/lib/grafana
+    secrets: [grafana_admin_password]
+    depends_on:
+      prometheus:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:3000/api/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s
+
+  node-exporter:
+    <<: *defaults
+    image: prom/node-exporter:v1.13.1
+    # Becomes `nodename` in Node Exporter Full, which would show the container ID otherwise.
+    hostname: docker-host
+    command:
+      - --path.rootfs=/host
+    cap_drop: [ALL]
+    mem_limit: 128m
+    # Host PID namespace + read-only root: CPU, memory, load and disks are the host's.
+    # Network counters are the container's own, because the stack stays on one bridge network. For full host
+    # metrics (network, systemd units) install the Ansible node_exporter role on the host instead.
+    pid: host
+    volumes:
+      # No explicit `rslave`: Docker already uses it for "/" where the host supports it, and naming it breaks
+      # WSL ("path / is mounted on / but it is not a shared or slave mount").
+      - /:/host:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9100/"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  cadvisor:
+    <<: *defaults
+    # ghcr.io is the official registry since v0.53 (gcr.io/cadvisor is no longer updated).
+    image: ghcr.io/google/cadvisor:v0.61.1
+    command:
+      - --docker_only=true
+      - --housekeeping_interval=15s
+      # Only export the labels the dashboards and alerts use; all labels would explode cardinality.
+      - --store_container_labels=false
+      - --whitelisted_container_labels=com.docker.compose.project,com.docker.compose.service
+    mem_limit: 512m
+    devices:
+      # Source of the OOM-kill events behind the ContainerOOMKilled alert.
+      - /dev/kmsg:/dev/kmsg
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker/:/var/lib/docker:ro
+      - /dev/disk/:/dev/disk:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+  blackbox-exporter:
+    <<: *defaults
+    image: prom/blackbox-exporter:v0.30.0
+    command:
+      - --config.file=/etc/blackbox/blackbox.yml
+    cap_drop: [ALL]
+    # Raw sockets for the icmp module.
+    cap_add: [NET_RAW]
+    mem_limit: 128m
+    volumes:
+      - ./blackbox:/etc/blackbox:ro
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9115/-/healthy"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+  loki:
+    <<: *defaults
+    image: grafana/loki:3.7.11
+    command:
+      - -config.file=/etc/loki/loki.yml
+    cap_drop: [ALL]
+    mem_limit: 1g
+    volumes:
+      - ./loki:/etc/loki:ro
+      - loki_data:/loki
+    # No healthcheck on purpose: the image has no shell, wget or curl since 3.5.8, so a check inside the
+    # container cannot run. Readiness is watched from outside instead: Prometheus scrapes Loki, and the
+    # blackbox exporter probes http://loki:3100/ready (alerts InstanceDown and EndpointDown).
+
+  alloy:
+    <<: *defaults
+    image: grafana/alloy:v1.23.0
+    command:
+      - run
+      - /etc/alloy/config.alloy
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - --disable-reporting
+    # Runs as root to read the Docker socket and host logs, with every other capability dropped.
+    # Access to the Docker socket is equivalent to root on the host: treat this container as trusted.
+    cap_drop: [ALL]
+    cap_add: [DAC_OVERRIDE]
+    mem_limit: 512m
+    ports:
+      - "${BIND_ADDRESS:-127.0.0.1}:12345:12345"
+    volumes:
+      - ./alloy:/etc/alloy:ro
+      - alloy_data:/var/lib/alloy/data
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - /var/log:/var/log:ro
+      - /run/log/journal:/run/log/journal:ro
+      - /etc/machine-id:/etc/machine-id:ro
+    depends_on:
+      loki:
+        condition: service_started
+    healthcheck:
+      # The image has bash but no wget/curl.
+      test:
+        - CMD
+        - bash
+        - -c
+        - exec 3<>/dev/tcp/127.0.0.1/12345 && printf 'GET /-/ready HTTP/1.0\r\n\r\n' >&3 && head -n1 <&3 | grep -q ' 200 '
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 15s
+
+networks:
+  # The only network: containers reach each other by service name. It is a normal bridge (not `internal: true`)
+  # because Alertmanager must reach Slack/SMTP and the blackbox exporter must reach the probed endpoints.
+  monitoring:
+    driver: bridge
+
+volumes:
+  prometheus_data:
+  alertmanager_data:
+  grafana_data:
+  loki_data:
+  alloy_data:
+
+# Values come from .env and are mounted as files under /run/secrets.
+secrets:
+  grafana_admin_password:
+    environment: GRAFANA_ADMIN_PASSWORD
+  slack_webhook_url:
+    environment: SLACK_WEBHOOK_URL
+  smtp_password:
+    environment: SMTP_PASSWORD

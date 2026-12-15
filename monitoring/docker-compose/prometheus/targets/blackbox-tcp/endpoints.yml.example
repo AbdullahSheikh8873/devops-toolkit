@@ -1,0 +1,6 @@
+# host:port pairs checked with a TCP connection. Copy to endpoints.yml.
+- targets:
+    - 192.0.2.40:3306
+    - 192.0.2.41:5432
+  labels:
+    service: database

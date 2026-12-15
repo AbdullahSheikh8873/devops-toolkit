@@ -9,7 +9,8 @@ before reloading.
 - Installs the release under `/opt/prometheus/<version>/`, links `prometheus` and `promtool`.
 - Renders `prometheus.yml`: self-scrape, one node target per host of `prometheus_node_exporter_group`
   (`instance` label = inventory hostname), optional Alertmanager, extra `prometheus_scrape_configs`.
-- Renders `rules/ansible.yml` from `prometheus_alert_rules` (InstanceDown, CPU, memory, disk-fill prediction).
+- Renders `rules/ansible.yml` from `prometheus_alert_rules` (InstanceDown, HighCPU, HighMemory,
+  DiskWillFillIn4h, HighLoad), the same rules as the `monitoring/` stack.
 - Both files go through `promtool check` first; config changes are applied with a reload (SIGHUP), not a restart.
 - Hardened systemd unit; retention by time and optional size.
 
@@ -23,7 +24,7 @@ before reloading.
 | `prometheus_node_exporter_group` | `all` | Hosts scraped on `:9100` |
 | `prometheus_alertmanager_targets` | `[]` | Alertmanagers |
 | `prometheus_scrape_configs` | `[]` | Extra scrape jobs |
-| `prometheus_alert_rules` | 4 host rules | Alerting rules (Prometheus templates wrapped in `{% raw %}`) |
+| `prometheus_alert_rules` | 5 host rules | Alerting rules (Prometheus templates wrapped in `{% raw %}`) |
 | `prometheus_external_labels` | `{}` | External labels |
 
 ## Example

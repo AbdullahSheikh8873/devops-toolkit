@@ -1,0 +1,72 @@
+# Alertmanager routing: critical -> Slack + e-mail, warning -> Slack, info / none -> nowhere.
+#
+# Secrets are files mounted from .env (Alertmanager does not expand environment variables).
+# Replace the example.com addresses and the Slack channels below with your own.
+global:
+  resolve_timeout: 5m
+  slack_api_url_file: /run/secrets/slack_webhook_url
+  smtp_smarthost: smtp.example.com:587
+  smtp_from: alertmanager@example.com
+  smtp_auth_username: alertmanager@example.com
+  smtp_auth_password_file: /run/secrets/smtp_password
+  smtp_require_tls: true
+
+templates:
+  - /etc/alertmanager/templates/*.tmpl
+
+route:
+  # Fallback for alerts without a known severity: better a noisy channel than a lost alert.
+  receiver: slack-warnings
+  # One notification per alert name and environment, listing every affected instance.
+  group_by: [alertname, environment]
+  group_wait: 30s
+  group_interval: 5m
+  repeat_interval: 12h
+  routes:
+    # Heartbeat. Point this route at a dead man's switch webhook to notice when alerting itself is down.
+    - matchers: [alertname="Watchdog"]
+      receiver: "null"
+
+    - matchers: [severity="critical"]
+      receiver: critical
+      group_wait: 10s
+      repeat_interval: 1h
+
+    - matchers: [severity="warning"]
+      receiver: slack-warnings
+
+    - matchers: [severity=~"info|none"]
+      receiver: "null"
+
+receivers:
+  - name: "null"
+
+  - name: slack-warnings
+    slack_configs:
+      - channel: "#alerts"
+        send_resolved: true
+        color: '{{ template "toolkit.slack.color" . }}'
+        title: '{{ template "toolkit.slack.title" . }}'
+        text: '{{ template "toolkit.slack.text" . }}'
+
+  - name: critical
+    slack_configs:
+      - channel: "#alerts-critical"
+        send_resolved: true
+        color: '{{ template "toolkit.slack.color" . }}'
+        title: '{{ template "toolkit.slack.title" . }}'
+        text: '{{ template "toolkit.slack.text" . }}'
+    email_configs:
+      - to: oncall@example.com
+        send_resolved: true
+
+inhibit_rules:
+  # A host that is down cannot be slow or full as well: silence its other alerts.
+  - source_matchers: [alertname="InstanceDown", job="node"]
+    target_matchers: [alertname=~"HighCPU|HighMemory|HighLoad|DiskWillFillIn4h|Container.+"]
+    equal: [instance]
+
+  # The critical version of an alert hides the warning version.
+  - source_matchers: [severity="critical"]
+    target_matchers: [severity="warning"]
+    equal: [alertname, instance]

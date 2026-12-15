@@ -1,0 +1,7 @@
+{{ define "toolkit.slack.color" }}{{ if ne .Status "firing" }}good{{ else if eq .CommonLabels.severity "critical" }}danger{{ else }}warning{{ end }}{{ end }}
+
+{{ define "toolkit.slack.title" }}[{{ .Status | toUpper }}{{ if eq .Status "firing" }}:{{ .Alerts.Firing | len }}{{ end }}] {{ .CommonLabels.alertname }}{{ with .CommonLabels.environment }} ({{ . }}){{ end }}{{ end }}
+
+{{ define "toolkit.slack.text" }}{{ range .Alerts }}*{{ .Annotations.summary }}*
+{{ .Annotations.description }}
+{{ end }}{{ end }}

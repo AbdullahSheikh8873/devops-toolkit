@@ -1,0 +1,186 @@
+# Unit tests for the alert rules: `promtool test rules` (run by ../../../validate.sh and CI).
+rule_files:
+  - ../rules/node-alerts.yml
+  - ../rules/container-alerts.yml
+  - ../rules/blackbox-alerts.yml
+  - ../rules/stack-alerts.yml
+
+evaluation_interval: 1m
+
+tests:
+  - name: InstanceDown fires after 5 minutes, not before
+    interval: 1m
+    input_series:
+      - series: 'up{job="node", instance="web-01"}'
+        values: "1x5 0x20"
+    alert_rule_test:
+      - eval_time: 8m
+        alertname: InstanceDown
+        exp_alerts: []
+      - eval_time: 12m
+        alertname: InstanceDown
+        exp_alerts:
+          - exp_labels: { severity: critical, job: node, instance: web-01 }
+            exp_annotations:
+              summary: "web-01 (node) is down"
+              description: "Prometheus could not scrape web-01 of job node for 5 minutes. Check the host, the exporter and the firewall (port 9100 for job node)."
+
+  - name: HighCPU fires on a busy host only
+    interval: 1m
+    input_series:
+      # 3 idle seconds per minute = 95 % busy; 48 = 20 % busy.
+      - series: 'node_cpu_seconds_total{job="node", instance="busy", cpu="0", mode="idle"}'
+        values: "0+3x40"
+      - series: 'node_cpu_seconds_total{job="node", instance="calm", cpu="0", mode="idle"}'
+        values: "0+48x40"
+    alert_rule_test:
+      - eval_time: 30m
+        alertname: HighCPU
+        exp_alerts:
+          - exp_labels: { severity: warning, instance: busy }
+            exp_annotations:
+              summary: "CPU above 90 % on busy"
+              description: "CPU usage on busy is 95 % and has been above 90 % for 15 minutes."
+
+  - name: HighMemory fires below 10 % available
+    interval: 1m
+    input_series:
+      - series: 'node_memory_MemAvailable_bytes{job="node", instance="db-01"}'
+        values: "50x20"
+      - series: 'node_memory_MemTotal_bytes{job="node", instance="db-01"}'
+        values: "1000x20"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: HighMemory
+        exp_alerts:
+          - exp_labels: { severity: warning, job: node, instance: db-01 }
+            exp_annotations:
+              summary: "Less than 10 % memory available on db-01"
+              description: "Only 5% of the memory on db-01 is available."
+
+  - name: DiskWillFillIn4h fires on a shrinking disk, not on a stable one
+    interval: 1m
+    input_series:
+      # Loses 1 GB per minute with 200 GB left at the start: full in about two hours.
+      - series: 'node_filesystem_avail_bytes{job="node", instance="db-01", device="/dev/sda1", mountpoint="/", fstype="ext4"}'
+        values: "200000000000-1000000000x90"
+      - series: 'node_filesystem_avail_bytes{job="node", instance="web-01", device="/dev/sda1", mountpoint="/", fstype="ext4"}'
+        values: "200000000000x90"
+    alert_rule_test:
+      - eval_time: 80m
+        alertname: DiskWillFillIn4h
+        exp_alerts:
+          - exp_labels: { severity: warning, job: node, instance: db-01, device: /dev/sda1, mountpoint: /, fstype: ext4 }
+            exp_annotations:
+              summary: "/ on db-01 fills up within 4 hours"
+              description: "At the rate of the last hour, / (/dev/sda1) on db-01 runs out of space within 4 hours."
+
+  - name: HighLoad is relative to the number of cores
+    interval: 1m
+    input_series:
+      - series: 'node_load15{job="node", instance="small"}'
+        values: "4x30"
+      - series: 'node_load15{job="node", instance="big"}'
+        values: "4x30"
+      - series: 'node_cpu_seconds_total{job="node", instance="small", cpu="0", mode="idle"}'
+        values: "0+1x30"
+      - series: 'node_cpu_seconds_total{job="node", instance="small", cpu="1", mode="idle"}'
+        values: "0+1x30"
+      - series: 'node_cpu_seconds_total{job="node", instance="big", cpu="0", mode="idle"}'
+        values: "0+1x30"
+      - series: 'node_cpu_seconds_total{job="node", instance="big", cpu="1", mode="idle"}'
+        values: "0+1x30"
+      - series: 'node_cpu_seconds_total{job="node", instance="big", cpu="2", mode="idle"}'
+        values: "0+1x30"
+      - series: 'node_cpu_seconds_total{job="node", instance="big", cpu="3", mode="idle"}'
+        values: "0+1x30"
+    alert_rule_test:
+      - eval_time: 25m
+        alertname: HighLoad
+        exp_alerts:
+          - exp_labels: { severity: warning, job: node, instance: small }
+            exp_annotations:
+              summary: "High load on small"
+              description: "The 15-minute load on small is 2.0 per CPU core (threshold 1.5). Processes are waiting for CPU or disk."
+
+  - name: ContainerGone reports a removed service, not a short job or a cAdvisor outage
+    interval: 1m
+    input_series:
+      - series: 'up{job="cadvisor", instance="docker-host"}'
+        values: "1x90"
+      - series: 'container_last_seen{job="cadvisor", instance="docker-host", name="app"}'
+        values: "1x40 stale"
+      - series: 'container_last_seen{job="cadvisor", instance="docker-host", name="backup-job"}'
+        values: "_x35 1x5 stale"
+      - series: 'up{job="cadvisor", instance="other-host"}'
+        values: "1x40 0x50"
+      - series: 'container_last_seen{job="cadvisor", instance="other-host", name="app"}'
+        values: "1x40 stale"
+    alert_rule_test:
+      - eval_time: 45m
+        alertname: ContainerGone
+        exp_alerts:
+          - exp_labels: { severity: warning, instance: docker-host, name: app }
+            exp_annotations:
+              summary: "Container app disappeared from docker-host"
+              description: "app was running and has been missing for 10 minutes. Ignore this if it was removed on purpose."
+
+  - name: ContainerHighMemory ignores containers without a limit
+    interval: 1m
+    input_series:
+      - series: 'container_memory_working_set_bytes{instance="docker-host", name="limited"}'
+        values: "95x20"
+      - series: 'container_spec_memory_limit_bytes{instance="docker-host", name="limited"}'
+        values: "100x20"
+      - series: 'container_memory_working_set_bytes{instance="docker-host", name="unlimited"}'
+        values: "95x20"
+      - series: 'container_spec_memory_limit_bytes{instance="docker-host", name="unlimited"}'
+        values: "0x20"
+    alert_rule_test:
+      - eval_time: 15m
+        alertname: ContainerHighMemory
+        exp_alerts:
+          - exp_labels: { severity: warning, instance: docker-host, name: limited }
+            exp_annotations:
+              summary: "Container limited is close to its memory limit"
+              description: "limited on docker-host uses 95% of its memory limit and may be OOM-killed."
+
+  - name: EndpointDown and SSLCertExpiringSoon
+    interval: 1m
+    input_series:
+      - series: 'probe_success{job="blackbox-http", instance="https://down.example.com"}'
+        values: "0x90"
+      - series: 'probe_success{job="blackbox-http", instance="https://up.example.com"}'
+        values: "1x90"
+      # promtool time starts at 0: 864000 s = 10 days, 2592000 s = 30 days.
+      - series: 'probe_ssl_earliest_cert_expiry{job="blackbox-http", instance="https://old.example.com"}'
+        values: "864000x90"
+      - series: 'probe_ssl_earliest_cert_expiry{job="blackbox-http", instance="https://new.example.com"}'
+        values: "2592000x90"
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: EndpointDown
+        exp_alerts:
+          - exp_labels: { severity: critical, job: blackbox-http, instance: "https://down.example.com" }
+            exp_annotations:
+              summary: "https://down.example.com is not responding"
+              description: "The blackbox-http probe of https://down.example.com has failed for 2 minutes."
+      - eval_time: 80m
+        alertname: SSLCertExpiringSoon
+        exp_alerts:
+          - exp_labels: { severity: warning, job: blackbox-http, instance: "https://old.example.com" }
+            exp_annotations:
+              summary: "TLS certificate of https://old.example.com expires soon"
+              description: "The certificate of https://old.example.com expires in 9d 22h 40m 0s. Check the renewal job (certbot timer, ACM, Key Vault)."
+
+  - name: Watchdog always fires
+    interval: 1m
+    input_series: []
+    alert_rule_test:
+      - eval_time: 1m
+        alertname: Watchdog
+        exp_alerts:
+          - exp_labels: { severity: none }
+            exp_annotations:
+              summary: "Alerting pipeline heartbeat"
+              description: "This alert always fires. If it stops arriving, Prometheus or Alertmanager is broken."

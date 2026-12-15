@@ -1,0 +1,14 @@
+# Loads every JSON file in json/ into the "Infrastructure" folder. Git is the source of truth: to change a
+# dashboard, edit it in Grafana, export the JSON and commit it here.
+apiVersion: 1
+
+providers:
+  - name: devops-toolkit
+    folder: Infrastructure
+    folderUid: infrastructure
+    type: file
+    disableDeletion: true
+    allowUiUpdates: false
+    updateIntervalSeconds: 30
+    options:
+      path: /etc/grafana/provisioning/dashboards/json

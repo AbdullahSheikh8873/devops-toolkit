@@ -1,0 +1,40 @@
+# Pre-computed series for the "Infrastructure Overview" dashboard, named level:metric:operation.
+# Ratios are 0-1 so Grafana can format them with the `percentunit` unit.
+groups:
+  - name: node-recording-rules
+    rules:
+      - record: instance:node_cpu_utilisation:ratio_rate5m
+        expr: 1 - avg without (cpu, mode) (rate(node_cpu_seconds_total{mode="idle"}[5m]))
+
+      - record: instance:node_memory_utilisation:ratio
+        expr: 1 - node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes
+
+      # The fullest real filesystem of each host.
+      - record: instance:node_filesystem_utilisation:max_ratio
+        expr: |
+          max without (device, fstype, mountpoint, device_error) (
+            1 - node_filesystem_avail_bytes{fstype!~"tmpfs|overlay|squashfs|iso9660"}
+              / (node_filesystem_size_bytes{fstype!~"tmpfs|overlay|squashfs|iso9660"} > 0)
+          )
+
+      - record: instance:node_load15_per_cpu:ratio
+        expr: node_load15 / count without (cpu, mode) (node_cpu_seconds_total{mode="idle"})
+
+      - record: instance:node_network_receive_bytes:rate5m
+        expr: sum without (device) (rate(node_network_receive_bytes_total{device!~"lo|veth.*|br-.*|docker.*|cali.*|flannel.*"}[5m]))
+
+      - record: instance:node_network_transmit_bytes:rate5m
+        expr: sum without (device) (rate(node_network_transmit_bytes_total{device!~"lo|veth.*|br-.*|docker.*|cali.*|flannel.*"}[5m]))
+
+  - name: container-recording-rules
+    rules:
+      - record: instance_name:container_cpu_usage_cores:rate5m
+        expr: sum by (instance, name) (rate(container_cpu_usage_seconds_total{name!=""}[5m]))
+
+      - record: instance_name:container_memory_working_set_bytes:sum
+        expr: sum by (instance, name) (container_memory_working_set_bytes{name!=""})
+
+  - name: probe-recording-rules
+    rules:
+      - record: job_instance:probe_success:avg_over_time1h
+        expr: avg_over_time(probe_success[1h])

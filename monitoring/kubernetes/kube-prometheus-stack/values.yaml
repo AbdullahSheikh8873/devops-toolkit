@@ -1,0 +1,203 @@
+# kube-prometheus-stack: Prometheus Operator, Prometheus, Alertmanager, Grafana, node-exporter, kube-state-metrics.
+# Chart version: see install.sh. Only differences from the chart defaults are listed here.
+
+# Managed control planes (EKS, AKS) do not expose these components, so their targets would always be down.
+# Set them to true on a kubeadm cluster whose components listen on a reachable address.
+kubeControllerManager:
+  enabled: false
+kubeScheduler:
+  enabled: false
+kubeEtcd:
+  enabled: false
+kubeProxy:
+  enabled: false
+
+prometheus:
+  prometheusSpec:
+    retention: 15d
+    # Keep this below the volume size: Prometheus needs free space to compact.
+    retentionSize: 17GB
+    scrapeInterval: 30s
+    externalLabels:
+      environment: dev
+
+    # Pick up every ServiceMonitor, PodMonitor, Probe and PrometheusRule in the cluster, not only those labelled
+    # `release: kube-prometheus-stack`. See ../examples/.
+    serviceMonitorSelectorNilUsesHelmValues: false
+    podMonitorSelectorNilUsesHelmValues: false
+    probeSelectorNilUsesHelmValues: false
+    scrapeConfigSelectorNilUsesHelmValues: false
+    ruleSelectorNilUsesHelmValues: false
+
+    resources:
+      requests:
+        cpu: 200m
+        memory: 1Gi
+      limits:
+        memory: 2Gi
+
+    storageSpec:
+      volumeClaimTemplate:
+        spec:
+          # storageClassName: gp3        # EKS; managed-csi on AKS. Unset = the cluster default class
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests:
+              storage: 20Gi
+
+alertmanager:
+  alertmanagerSpec:
+    # Secret created by install.sh, mounted at /etc/alertmanager/secrets/alertmanager-notifications/.
+    secrets: [alertmanager-notifications]
+    resources:
+      requests:
+        cpu: 10m
+        memory: 64Mi
+      limits:
+        memory: 128Mi
+    storage:
+      volumeClaimTemplate:
+        spec:
+          accessModes: [ReadWriteOnce]
+          resources:
+            requests:
+              storage: 2Gi
+
+  # Same routing as docker-compose/alertmanager/alertmanager.yml. Replace the example.com addresses and channels.
+  config:
+    global:
+      resolve_timeout: 5m
+      slack_api_url_file: /etc/alertmanager/secrets/alertmanager-notifications/slack-webhook-url
+      smtp_smarthost: smtp.example.com:587
+      smtp_from: alertmanager@example.com
+      smtp_auth_username: alertmanager@example.com
+      smtp_auth_password_file: /etc/alertmanager/secrets/alertmanager-notifications/smtp-password
+      smtp_require_tls: true
+    route:
+      receiver: slack-warnings
+      group_by: [alertname, namespace]
+      group_wait: 30s
+      group_interval: 5m
+      repeat_interval: 12h
+      routes:
+        # Watchdog always fires (dead man's switch); InfoInhibitor only exists to drive the rule below.
+        - matchers: [alertname=~"Watchdog|InfoInhibitor"]
+          receiver: "null"
+        - matchers: [severity="critical"]
+          receiver: critical
+          group_wait: 10s
+          repeat_interval: 1h
+        - matchers: [severity="warning"]
+          receiver: slack-warnings
+        - matchers: [severity=~"info|none"]
+          receiver: "null"
+    receivers:
+      - name: "null"
+      - name: slack-warnings
+        slack_configs:
+          - channel: "#alerts"
+            send_resolved: true
+      - name: critical
+        slack_configs:
+          - channel: "#alerts-critical"
+            send_resolved: true
+        email_configs:
+          - to: oncall@example.com
+            send_resolved: true
+    # Replaces the chart's list (Helm does not merge lists), so the chart's own rules are repeated here.
+    inhibit_rules:
+      - source_matchers: [severity="critical"]
+        target_matchers: [severity=~"warning|info"]
+        equal: [namespace, alertname]
+      - source_matchers: [severity="warning"]
+        target_matchers: [severity="info"]
+        equal: [namespace, alertname]
+      - source_matchers: [alertname="InfoInhibitor"]
+        target_matchers: [severity="info"]
+        equal: [namespace]
+
+grafana:
+  admin:
+    # Secret created by install.sh with a random password.
+    existingSecret: grafana-admin
+    userKey: admin-user
+    passwordKey: admin-password
+
+  persistence:
+    enabled: true
+    size: 5Gi
+  # The volume is ReadWriteOnce: the old pod must release it before the new one starts.
+  deploymentStrategy:
+    type: Recreate
+
+  # Off by default: use `kubectl port-forward`. Turn it on only with TLS.
+  ingress:
+    enabled: false
+    ingressClassName: nginx
+    annotations: {}
+    #  cert-manager.io/cluster-issuer: letsencrypt-prod
+    hosts: [grafana.example.com]
+    tls:
+      - secretName: grafana-tls
+        hosts: [grafana.example.com]
+
+  grafana.ini:
+    analytics:
+      reporting_enabled: false
+      check_for_updates: false
+      check_for_plugin_updates: false
+    users:
+      allow_sign_up: false
+    auth.anonymous:
+      enabled: false
+
+  resources:
+    requests:
+      cpu: 50m
+      memory: 256Mi
+    limits:
+      memory: 1Gi
+
+  # Installed by ../loki. Same uid as in the Docker Compose stack.
+  additionalDataSources:
+    - name: Loki
+      uid: loki
+      type: loki
+      access: proxy
+      url: http://loki.monitoring.svc.cluster.local:3100
+
+# Extra PrometheusRules next to the chart's own (which already cover pods, deployments, PVCs and targets that
+# are down). Same names, expressions and thresholds as docker-compose/prometheus/rules and the Ansible role.
+additionalPrometheusRulesMap:
+  devops-toolkit:
+    groups:
+      - name: node-alerts
+        rules:
+          - alert: HighCPU
+            expr: 100 - (avg by (instance) (rate(node_cpu_seconds_total{mode="idle"}[5m])) * 100) > 90
+            for: 15m
+            labels:
+              severity: warning
+            annotations:
+              summary: "CPU above 90 % on {{ $labels.instance }}"
+          - alert: HighMemory
+            expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+            for: 10m
+            labels:
+              severity: warning
+            annotations:
+              summary: "Less than 10 % memory available on {{ $labels.instance }}"
+          - alert: DiskWillFillIn4h
+            expr: predict_linear(node_filesystem_avail_bytes{fstype!~"tmpfs|overlay"}[1h], 4 * 3600) < 0
+            for: 10m
+            labels:
+              severity: warning
+            annotations:
+              summary: "{{ $labels.mountpoint }} on {{ $labels.instance }} fills up within 4 hours"
+          - alert: HighLoad
+            expr: node_load15 / count without (cpu, mode) (node_cpu_seconds_total{mode="idle"}) > 1.5
+            for: 15m
+            labels:
+              severity: warning
+            annotations:
+              summary: "High load on {{ $labels.instance }}"

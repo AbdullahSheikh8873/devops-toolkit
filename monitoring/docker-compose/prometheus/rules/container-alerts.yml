@@ -1,0 +1,64 @@
+# Container alerts from cAdvisor. `name!=""` keeps real containers and drops cgroup aggregates.
+groups:
+  - name: container-alerts
+    rules:
+      - alert: ContainerRestarting
+        expr: changes(container_start_time_seconds{name!=""}[15m]) > 2
+        labels:
+          severity: critical
+        annotations:
+          summary: "Container {{ $labels.name }} keeps restarting on {{ $labels.instance }}"
+          description: "{{ $labels.name }} restarted {{ $value }} times in 15 minutes. Check `docker logs {{ $labels.name }}`."
+
+      - alert: ContainerOOMKilled
+        expr: increase(container_oom_events_total{name!=""}[10m]) > 0
+        labels:
+          severity: critical
+        annotations:
+          summary: "Out of memory in container {{ $labels.name }} on {{ $labels.instance }}"
+          description: "The kernel killed a process in {{ $labels.name }} because the container reached its memory limit."
+
+      # Ran for at least 20 minutes and has been missing for 10. Short-lived jobs never match, and the last
+      # condition keeps a cAdvisor outage (InstanceDown) from reporting every container as gone.
+      - alert: ContainerGone
+        expr: |
+          (
+            group by (instance, name) (container_last_seen{name!=""} offset 10m)
+            and
+            group by (instance, name) (container_last_seen{name!=""} offset 30m)
+            unless
+            group by (instance, name) (container_last_seen{name!=""})
+          )
+          and on (instance) (up{job="cadvisor"} == 1)
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Container {{ $labels.name }} disappeared from {{ $labels.instance }}"
+          description: "{{ $labels.name }} was running and has been missing for 10 minutes. Ignore this if it was removed on purpose."
+
+      # Only containers with a memory limit have a meaningful ratio.
+      - alert: ContainerHighMemory
+        expr: |
+          container_memory_working_set_bytes{name!=""}
+            / (container_spec_memory_limit_bytes{name!=""} > 0)
+            > 0.9
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Container {{ $labels.name }} is close to its memory limit"
+          description: "{{ $labels.name }} on {{ $labels.instance }} uses {{ $value | humanizePercentage }} of its memory limit and may be OOM-killed."
+
+      # Only containers with a CPU limit report CFS periods.
+      - alert: ContainerCPUThrottled
+        expr: |
+          sum by (instance, name) (rate(container_cpu_cfs_throttled_periods_total{name!=""}[5m]))
+            / sum by (instance, name) (rate(container_cpu_cfs_periods_total{name!=""}[5m]))
+            > 0.5
+        for: 15m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Container {{ $labels.name }} is throttled"
+          description: "{{ $labels.name }} on {{ $labels.instance }} was throttled in {{ $value | humanizePercentage }} of its CPU periods. Raise its CPU limit or reduce the work."

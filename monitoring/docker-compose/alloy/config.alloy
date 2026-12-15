@@ -1,0 +1,106 @@
+// Grafana Alloy: Docker container logs + systemd journal + log files -> Loki.
+// Pipeline graph and component health: http://127.0.0.1:12345
+//
+// Labels are kept few and low-cardinality (job, host, container, compose_project, compose_service, stream, unit,
+// filename). Put IDs and request data in the log line, not in labels.
+
+logging {
+	level  = "info"
+	format = "logfmt"
+}
+
+// --- Docker containers --------------------------------------------------------------------------
+
+discovery.docker "containers" {
+	host             = "unix:///var/run/docker.sock"
+	refresh_interval = "15s"
+}
+
+discovery.relabel "docker" {
+	targets = []
+
+	rule {
+		source_labels = ["__meta_docker_container_name"]
+		regex         = "/(.*)"
+		target_label  = "container"
+	}
+
+	rule {
+		source_labels = ["__meta_docker_container_log_stream"]
+		target_label  = "stream"
+	}
+
+	rule {
+		source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+		target_label  = "compose_project"
+	}
+
+	rule {
+		source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+		target_label  = "compose_service"
+	}
+}
+
+loki.source.docker "containers" {
+	host          = "unix:///var/run/docker.sock"
+	targets       = discovery.docker.containers.targets
+	relabel_rules = discovery.relabel.docker.rules
+	labels        = {"job" = "docker"}
+	forward_to    = [loki.write.default.receiver]
+}
+
+// --- systemd journal (sshd, docker, cron, kernel, every service) ---------------------------------
+
+loki.relabel "journal" {
+	forward_to = []
+
+	rule {
+		source_labels = ["__journal__systemd_unit"]
+		target_label  = "unit"
+	}
+
+	rule {
+		source_labels = ["__journal_priority_keyword"]
+		target_label  = "level"
+	}
+}
+
+// Ubuntu keeps the journal in /var/log/journal (persistent) or /run/log/journal (volatile). With no `path`,
+// Alloy looks in both.
+loki.source.journal "system" {
+	max_age       = "12h"
+	relabel_rules = loki.relabel.journal.rules
+	labels        = {"job" = "journal"}
+	forward_to    = [loki.write.default.receiver]
+}
+
+// --- Log files that never reach the journal -------------------------------------------------------
+// /var/log/syslog and auth.log are left out on purpose: they duplicate the journal.
+// nginx and fail2ban are the paths used by the Ansible roles of the same name.
+
+local.file_match "system" {
+	path_targets = [
+		{"__path__" = "/var/log/nginx/*.log", "job" = "nginx"},
+		{"__path__" = "/var/log/fail2ban.log", "job" = "fail2ban"},
+		{"__path__" = "/var/log/dpkg.log", "job" = "dpkg"},
+	]
+}
+
+loki.source.file "system" {
+	targets    = local.file_match.system.targets
+	forward_to = [loki.write.default.receiver]
+}
+
+// --- Output --------------------------------------------------------------------------------------
+
+loki.write "default" {
+	endpoint {
+		url = "http://loki:3100/loki/api/v1/push"
+	}
+
+	// Same value as the `instance` label of the node and cadvisor jobs in prometheus.yml, so metrics and logs
+	// of one host can be correlated.
+	external_labels = {
+		host = "docker-host",
+	}
+}

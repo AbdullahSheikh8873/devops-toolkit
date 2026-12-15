@@ -1,0 +1,35 @@
+# The dashboards reference these data sources by uid: do not change the uids.
+# kubernetes/kube-prometheus-stack uses the same three uids, so dashboards work in both places.
+apiVersion: 1
+
+datasources:
+  - name: Prometheus
+    uid: prometheus
+    type: prometheus
+    access: proxy
+    url: http://prometheus:9090
+    isDefault: true
+    editable: false
+    jsonData:
+      httpMethod: POST
+      # Same as scrape_interval in prometheus.yml; $__rate_interval depends on it.
+      timeInterval: 15s
+      prometheusType: Prometheus
+      alertmanagerUid: alertmanager
+
+  - name: Loki
+    uid: loki
+    type: loki
+    access: proxy
+    url: http://loki:3100
+    editable: false
+
+  - name: Alertmanager
+    uid: alertmanager
+    type: alertmanager
+    access: proxy
+    url: http://alertmanager:9093
+    editable: false
+    jsonData:
+      implementation: prometheus
+      handleGrafanaManagedAlerts: false

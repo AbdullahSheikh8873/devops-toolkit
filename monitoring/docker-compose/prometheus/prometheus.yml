@@ -1,0 +1,158 @@
+# Prometheus 3.x configuration. After a change: `curl -X POST http://127.0.0.1:9090/-/reload`
+# (files under targets/ are picked up without a reload).
+#
+# Contract shared with the Ansible `prometheus` role, so dashboards and alerts work with either server:
+#   job="node"                  every node_exporter target
+#   instance="<inventory name>" instead of ip:port
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+  external_labels:
+    # Added to every alert sent to Alertmanager. One value per environment: dev, staging, prod.
+    environment: dev
+
+rule_files:
+  - /etc/prometheus/rules/*.yml
+
+alerting:
+  alertmanagers:
+    - static_configs:
+        - targets: ["alertmanager:9093"]
+
+scrape_configs:
+  # --- The stack itself ---------------------------------------------------------------------------
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]
+
+  - job_name: alertmanager
+    static_configs:
+      - targets: ["alertmanager:9093"]
+
+  - job_name: grafana
+    static_configs:
+      - targets: ["grafana:3000"]
+
+  - job_name: loki
+    static_configs:
+      - targets: ["loki:3100"]
+
+  - job_name: alloy
+    static_configs:
+      - targets: ["alloy:12345"]
+
+  - job_name: blackbox-exporter
+    static_configs:
+      - targets: ["blackbox-exporter:9115"]
+
+  # --- Hosts --------------------------------------------------------------------------------------
+  # Same job name and port (9100) as the Ansible node_exporter / prometheus roles.
+  - job_name: node
+    static_configs:
+      - targets: ["node-exporter:9100"]
+        labels:
+          instance: docker-host
+    # More hosts: one file per environment or team, see targets/node/hosts.yml.example and ../../README.md.
+    file_sd_configs:
+      - files:
+          - targets/node/*.yml
+          - targets/node/*.json
+
+  - job_name: cadvisor
+    static_configs:
+      - targets: ["cadvisor:8080"]
+        labels:
+          instance: docker-host
+
+  # --- Other exporters (MySQL, PostgreSQL, Redis, nginx, your apps) --------------------------------
+  # Each file sets its own `job` label, see targets/services/services.yml.example and ../../exporters/.
+  - job_name: services
+    file_sd_configs:
+      - files:
+          - targets/services/*.yml
+          - targets/services/*.json
+
+  # --- Blackbox probes ----------------------------------------------------------------------------
+  # The probed URL becomes `instance`; the request itself goes to the blackbox exporter.
+  - job_name: blackbox-http
+    metrics_path: /probe
+    params:
+      module: [http_2xx]
+    file_sd_configs:
+      - files:
+          - targets/blackbox-http/*.yml
+    relabel_configs: &blackbox_relabel
+      - source_labels: [__address__]
+        target_label: __param_target
+      - source_labels: [__param_target]
+        target_label: instance
+      - target_label: __address__
+        replacement: blackbox-exporter:9115
+
+  - job_name: blackbox-tcp
+    metrics_path: /probe
+    params:
+      module: [tcp_connect]
+    file_sd_configs:
+      - files:
+          - targets/blackbox-tcp/*.yml
+    relabel_configs: *blackbox_relabel
+
+  - job_name: blackbox-icmp
+    metrics_path: /probe
+    params:
+      module: [icmp]
+    file_sd_configs:
+      - files:
+          - targets/blackbox-icmp/*.yml
+    relabel_configs: *blackbox_relabel
+
+  # --- Optional: AWS EC2 service discovery --------------------------------------------------------
+  # Scrapes every running instance built by terraform/aws/compute/ec2 or asg (tags Project / Environment /
+  # ManagedBy come from the provider default_tags; Role is the tag the Ansible dynamic inventory uses).
+  # Prometheus needs ec2:DescribeInstances and ec2:DescribeAvailabilityZones, ideally from an instance
+  # profile, and the instances must allow port 9100 from it.
+  #
+  # - job_name: node-ec2
+  #   ec2_sd_configs:
+  #     - region: us-east-1
+  #       port: 9100
+  #       refresh_interval: 60s
+  #       filters:
+  #         - name: instance-state-name
+  #           values: [running]
+  #         - name: tag:ManagedBy
+  #           values: [Terraform]
+  #   relabel_configs:
+  #     - target_label: job
+  #       replacement: node
+  #     - source_labels: [__meta_ec2_tag_Name]
+  #       regex: (.+)
+  #       target_label: instance
+  #     - source_labels: [__meta_ec2_tag_Role]
+  #       target_label: role
+  #     - source_labels: [__meta_ec2_tag_Project]
+  #       target_label: project
+
+  # --- Optional: Azure VM service discovery -------------------------------------------------------
+  # Scrapes every VM built by terraform/azure/compute/virtual-machine or vmss. The managed identity of the
+  # Prometheus host needs the Reader role on the subscription or resource group.
+  #
+  # - job_name: node-azure
+  #   azure_sd_configs:
+  #     - subscription_id: 00000000-0000-0000-0000-000000000000
+  #       authentication_method: ManagedIdentity
+  #       port: 9100
+  #       refresh_interval: 300s
+  #   relabel_configs:
+  #     - source_labels: [__meta_azure_machine_tag_ManagedBy]
+  #       regex: Terraform
+  #       action: keep
+  #     - target_label: job
+  #       replacement: node
+  #     - source_labels: [__meta_azure_machine_name]
+  #       target_label: instance
+  #     - source_labels: [__meta_azure_machine_tag_Role]
+  #       target_label: role
+  #     - source_labels: [__meta_azure_machine_tag_Project]
+  #       target_label: project

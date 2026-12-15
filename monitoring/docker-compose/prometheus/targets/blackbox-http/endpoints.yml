@@ -1,0 +1,14 @@
+# URLs probed with the http_2xx module (expects HTTP 2xx; HTTPS certificates are verified).
+# Changes are picked up without a reload.
+- targets:
+    - http://grafana:3000/api/health
+    - http://loki:3100/ready # Loki's image cannot run a container healthcheck, this probe replaces it
+  labels:
+    service: monitoring
+
+# Your own endpoints. HTTPS URLs also feed the SSLCertExpiringSoon alert.
+# - targets:
+#     - https://www.example.com
+#     - https://api.example.com/healthz
+#   labels:
+#     service: website

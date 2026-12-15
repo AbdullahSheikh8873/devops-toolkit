@@ -1,0 +1,24 @@
+# Extra node_exporter hosts. Copy to hosts.yml (any *.yml / *.json in this folder is loaded, no reload needed).
+# Keep `instance` equal to the Ansible inventory name, so alerts and dashboards show the same host names.
+#
+# Generate the file from the Ansible inventory instead of typing it:
+#   cd ansible
+#   ansible-inventory -i inventories/dev/hosts.yml --list \
+#     | jq '[._meta.hostvars | to_entries[] | {targets: ["\(.value.ansible_host // .key):9100"], labels: {instance: .key}}]' \
+#     > ../monitoring/docker-compose/prometheus/targets/node/ansible-dev.json
+#
+# Each host must allow port 9100 from the monitoring host (Ansible: firewall_rules, AWS/Azure: security group / NSG).
+- targets: ["192.0.2.10:9100"]
+  labels:
+    instance: web-01
+    role: web
+
+- targets: ["192.0.2.40:9100"]
+  labels:
+    instance: db-01
+    role: mysql
+
+# node_exporter installed on the monitoring host itself by the Ansible role:
+# - targets: ["host.docker.internal:9100"]
+#   labels:
+#     instance: mon-01
