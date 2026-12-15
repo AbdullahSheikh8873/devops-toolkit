@@ -36,5 +36,5 @@ ansible-playbook playbooks/monitoring.yml   # node_exporter everywhere, Promethe
 ## Notes
 
 - Never expose 9090 to the internet; restrict it with the firewall role.
-- For the full container stack (Alertmanager, Loki, dashboards) see `monitoring/` (Phase 8).
+- For the full container stack (Alertmanager, Loki, dashboards) see [monitoring](../../../monitoring/).
 - Tags: `prometheus`.

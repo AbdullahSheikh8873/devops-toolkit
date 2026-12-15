@@ -13,7 +13,7 @@ locals {
 # ---------------------------------------------------------------------------
 resource "aws_lb" "this" {
   #checkov:skip=CKV_AWS_150:Deletion protection blocks lab cleanup; enable_deletion_protection turns it on.
-  #checkov:skip=CKV2_AWS_28:WAF is attached from terraform/aws/security/waf (Phase 4); its cost is opt-in.
+  #checkov:skip=CKV2_AWS_28:WAF is attached from terraform/aws/security/waf; its cost is opt-in.
   name                       = local.alb_name
   load_balancer_type         = "application"
   internal                   = var.internal

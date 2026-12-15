@@ -152,7 +152,7 @@ The names `azure-arm`, `pipeline-settings` and `app-ci` appear in both the YAML 
 | Managed identity, federated credential, role assignments | on | free |
 | **Total (defaults)** | | **$0** (plus the resources the pipelines deploy) |
 
-Prices are estimates. Check [Azure DevOps pricing](https://azure.microsoft.com/pricing/details/devops/azure-devops-services/) for your usage.
+Prices are estimates for eastus. Check [Azure DevOps pricing](https://azure.microsoft.com/pricing/details/devops/azure-devops-services/) and the [Azure Pricing Calculator](https://azure.microsoft.com/pricing/calculator/) for your usage.
 
 ## Destroy
 

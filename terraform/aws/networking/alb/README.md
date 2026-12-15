@@ -134,7 +134,7 @@ terraform destroy
 - With a certificate, HTTP is redirected to HTTPS and the listener accepts TLS 1.2+ with forward-secret ciphers only.
 - `drop_invalid_header_fields` and `desync_mitigation_mode = "defensive"` protect the targets from request smuggling.
 - The access log bucket blocks public access, enforces TLS, and only lets the ELB log delivery service write to `alb/AWSLogs/<account>/`.
-- For production: HTTPS (`certificate_arn`), `enable_deletion_protection = true`, `enable_access_logs = true`, and an AWS WAF web ACL from `security/waf` (Phase 4).
+- For production: HTTPS (`certificate_arn`), `enable_deletion_protection = true`, `enable_access_logs = true`, and an AWS WAF web ACL from `security/waf`.
 
 ## Common errors & fixes
 

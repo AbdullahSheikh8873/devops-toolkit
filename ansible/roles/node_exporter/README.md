@@ -34,5 +34,5 @@ firewall_rules:
 ## Notes
 
 - Scraped by the `prometheus` role (all hosts of `prometheus_node_exporter_group`) and by the
-  `monitoring/` stack (Phase 8).
+  [monitoring](../../../monitoring/) stack.
 - Tags: `node_exporter`.

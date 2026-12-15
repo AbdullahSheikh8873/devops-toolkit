@@ -27,7 +27,7 @@ flowchart LR
 - No other folder is required for email subscriptions.
 - SQS subscriptions: a queue from `terraform/aws/messaging/sqs` whose `sns_topic_arns` includes this topic's ARN (apply this folder, pass `topic_arn` there, apply both).
 - Lambda subscriptions: a function from `terraform/aws/compute/lambda`.
-- AWS-service publishers (EventBridge rules, CloudWatch alarms): a customer-managed key from `terraform/aws/security/kms` (Phase 4) whose key policy lets those services use `kms:GenerateDataKey*` and `kms:Decrypt`.
+- AWS-service publishers (EventBridge rules, CloudWatch alarms): a customer-managed key from `terraform/aws/security/kms` whose key policy lets those services use `kms:GenerateDataKey*` and `kms:Decrypt`.
 
 <!-- BEGIN_TF_DOCS -->
 ## Inputs

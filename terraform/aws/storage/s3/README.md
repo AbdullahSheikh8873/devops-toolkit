@@ -26,7 +26,7 @@ flowchart LR
 ## Prerequisites
 
 - Terraform >= 1.10, AWS CLI v2, credentials with S3 permissions (plus KMS for SSE-KMS).
-- No other folder is required. Optional: a customer-managed key from `terraform/aws/security/kms` (Phase 4).
+- No other folder is required. Optional: a customer-managed key from `terraform/aws/security/kms`.
 - For a public website over **HTTPS** use `terraform/aws/networking/cloudfront` (private bucket + Origin Access Control) instead of the website variant.
 
 <!-- BEGIN_TF_DOCS -->

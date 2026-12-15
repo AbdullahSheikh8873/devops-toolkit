@@ -139,7 +139,7 @@ terraform destroy
 - The execution role can write only to its own log group; add what the code needs through `additional_policy_arns` with least-privilege policies.
 - The role trust policy is limited to this account (`aws:SourceAccount`).
 - `function_url_auth_type = "NONE"` makes the function public: anyone can invoke it and drive cost. Prefer `AWS_IAM`, or put API Gateway / CloudFront + WAF in front, and cap it with `reserved_concurrent_executions`.
-- Never store secrets in `environment_variables`; read them from Secrets Manager or SSM Parameter Store at runtime (Phase 4 folders).
+- Never store secrets in `environment_variables`; read them from Secrets Manager or SSM Parameter Store at runtime (`security/secrets-manager`, `security/ssm-parameter-store`).
 - For production: `kms_key_arn` and `log_kms_key_arn` with customer-managed keys, `tracing_mode = "Active"`, a dead-letter target for async invocations, and longer log retention.
 
 ## Common errors & fixes

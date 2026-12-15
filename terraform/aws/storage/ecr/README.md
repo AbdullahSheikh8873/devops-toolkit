@@ -25,7 +25,7 @@ flowchart LR
 ## Prerequisites
 
 - Terraform >= 1.10, AWS CLI v2, Docker, credentials with ECR permissions.
-- No other folder is required. Optional: a customer-managed key from `terraform/aws/security/kms` (Phase 4).
+- No other folder is required. Optional: a customer-managed key from `terraform/aws/security/kms`.
 - Private subnets without a NAT Gateway need the ECR interface endpoints (`ecr.api`, `ecr.dkr`) from `terraform/aws/foundation/vpc` to pull images.
 
 <!-- BEGIN_TF_DOCS -->

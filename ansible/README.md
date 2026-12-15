@@ -22,7 +22,7 @@ ansible/
 
 ## Prerequisites
 
-Control node (Linux, macOS or WSL Ubuntu):
+Control node (Linux, macOS or WSL Ubuntu). [Getting started](../docs/getting-started.md) has the full setup:
 
 | Tool | Version | Install |
 |---|---|---|
@@ -87,7 +87,7 @@ Hosts built by `terraform/aws/compute/ec2` (or `asg`) and `terraform/azure/compu
    tags = { Role = "web" }
    ```
 
-2. AWS (credentials from `AWS_PROFILE` or env vars; needs `pip install boto3 botocore` on the control node):
+2. AWS (credentials from `AWS_PROFILE` or env vars; needs boto3 next to Ansible: `pipx inject ansible-core boto3 botocore`):
 
    ```bash
    ansible-inventory -i inventories/aws_ec2.yml --graph
@@ -97,7 +97,7 @@ Hosts built by `terraform/aws/compute/ec2` (or `asg`) and `terraform/azure/compu
 3. Azure (`az login`; needs the collection's Python requirements):
 
    ```bash
-   pip install -r ~/.ansible/collections/ansible_collections/azure/azcollection/requirements.txt
+   pipx runpip ansible-core install -r ~/.ansible/collections/ansible_collections/azure/azcollection/requirements.txt
    ansible-inventory -i inventories/azure_rm.yml --graph
    ansible-playbook -i inventories/azure_rm.yml playbooks/bootstrap.yml -u azureuser
    ```
@@ -193,7 +193,7 @@ Molecule runs every role on Ubuntu 22.04 and 24.04 containers with systemd as PI
 official `ubuntu` images, see `molecule/default/Dockerfile.j2`). Kernel-level work (sysctl, swap,
 kernel modules, time daemons) is configured but not applied inside containers; `kubeadm init/join`
 needs VMs, so the kubernetes scenario covers node preparation only. CI (`.github/workflows/ansible-ci.yml`)
-runs the lint and syntax checks on every change under `ansible/`, plus Molecule for a set of roles.
+runs the lint and syntax checks on every change under `ansible/`, plus Molecule for every role.
 
 ## Security notes
 

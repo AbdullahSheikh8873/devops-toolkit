@@ -17,9 +17,10 @@ devops-toolkit/
 ├── terraform/
 │   ├── aws/<category>/<service>/      # e.g. terraform/aws/foundation/vpc/
 │   └── azure/<category>/<service>/    # e.g. terraform/azure/compute/aks/
-├── ansible/                           # Ansible project (Phase 7)
-├── monitoring/                        # Prometheus + Grafana stack (Phase 8)
-├── docs/                              # Cross-cutting guides
+├── ansible/                           # Ansible project (section 7)
+├── monitoring/                        # Prometheus + Grafana stack (section 8)
+├── docs/                              # Getting started, credentials, troubleshooting
+├── scripts/                           # Repo helpers (tfdocs.py)
 └── .github/workflows/                 # CI: validation only, never plan/apply
 ```
 
@@ -234,7 +235,7 @@ variable "resource_providers_to_register" {
 - Public access is off by default (S3 block public access, storage account public access disabled, databases not publicly accessible).
 - IMDSv2 required on EC2 / launch templates.
 - Real `terraform.tfvars`, `*.tfstate`, `backend.tf` and `.terraform/` are **never committed** (enforced by `.gitignore`).
-- A Checkov finding that is accepted on purpose (usually a cost-saving default) is suppressed inline with a reason: `#checkov:skip=CKV_AWS_144:Cross-region replication is out of scope for a template`.
+- A Checkov finding that is accepted on purpose (usually a cost-saving default) is suppressed inline with a reason: `#checkov:skip=CKV_AWS_144:Cross-region replication is out of scope for a template`. Every skip and `tflint-ignore` must suppress a real finding: remove the line, rerun the tool, and leave it out if nothing is reported.
 
 ### 2.9 Remote state
 
@@ -370,12 +371,12 @@ tflint --config "$(git rev-parse --show-toplevel)/.tflint.hcl"
 | `scripts/tfdocs.py` | — | README Inputs/Outputs when terraform-docs is not installed: `python3 scripts/tfdocs.py <folder>...` |
 | pre-commit | `.pre-commit-config.yaml` | local hooks |
 | Checkov | `.pre-commit-config.yaml` | static security scan |
-| ansible-lint | `ansible/.ansible-lint`, `.pre-commit-config.yaml`, CI | Ansible (Phase 7) |
+| ansible-lint | `ansible/.ansible-lint`, `.pre-commit-config.yaml`, CI | Ansible |
 | Molecule (+ docker driver) | `ansible/roles/<role>/molecule/default/` | Ansible role tests, CI |
-| promtool, amtool, loki, alloy, blackbox_exporter (from their images), helm | `monitoring/validate.sh` | Monitoring (Phase 8), CI |
+| promtool, amtool, loki, alloy, blackbox_exporter (from their images), helm | `monitoring/validate.sh` | Monitoring, CI |
 | GitHub Actions | `.github/workflows/*.yml` | CI, validation only |
 
-Sections for Ansible (Phase 7) and Monitoring (Phase 8) rules are appended below by those phases.
+The rules for Ansible are in section 7, the rules for monitoring in section 8.
 
 ---
 
@@ -469,11 +470,11 @@ make molecule ROLE=<role>     # Docker: syntax, create, check mode, converge, id
 ```
 
 - Fix **every** lint and syntax error. Never run playbooks against real hosts during validation.
-- CI (`.github/workflows/ansible-ci.yml`) runs `ansible-lint`, the syntax checks and Molecule for a set of roles on every change under `ansible/`.
+- CI (`.github/workflows/ansible-ci.yml`) runs `ansible-lint`, the syntax checks and Molecule for every role on every change under `ansible/`.
 
 ---
 
-## 8. MONITORING RULES
+## 8. Monitoring rules
 
 `monitoring/` holds one Docker Compose stack and the Helm values for the same tools on Kubernetes.
 

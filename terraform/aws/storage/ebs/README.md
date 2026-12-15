@@ -24,7 +24,7 @@ flowchart LR
 
 - Terraform >= 1.10, AWS CLI v2, credentials with EC2, DLM and IAM permissions.
 - No other folder is required for a standalone volume. To attach it: an instance from `terraform/aws/compute/ec2` (`instance_id`).
-- Optional: a customer-managed key from `terraform/aws/security/kms` (Phase 4).
+- Optional: a customer-managed key from `terraform/aws/security/kms`.
 
 <!-- BEGIN_TF_DOCS -->
 ## Inputs

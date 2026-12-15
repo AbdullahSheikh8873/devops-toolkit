@@ -27,7 +27,7 @@ flowchart LR
 - Terraform >= 1.10, AWS CLI v2, credentials with CloudFront and S3 permissions.
 - No other folder is required for the default `*.cloudfront.net` domain.
 - Custom domain: a certificate from `terraform/aws/networking/acm` applied with **`region = "us-east-1"`** covering every alias, then an alias record in `terraform/aws/networking/route53`.
-- WAF: a web ACL with scope `CLOUDFRONT` (created in us-east-1) from `security/waf` (Phase 4).
+- WAF: a web ACL with scope `CLOUDFRONT` (created in us-east-1) from `security/waf`.
 
 <!-- BEGIN_TF_DOCS -->
 ## Inputs
