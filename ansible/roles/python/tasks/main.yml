@@ -22,11 +22,35 @@
     state: present
   register: python_install
 
-- name: Add the deadsnakes PPA
-  ansible.builtin.apt_repository:
-    repo: ppa:deadsnakes/ppa
+- name: Install the library deb822_repository needs
+  ansible.builtin.apt:
+    name: python3-debian
     state: present
-    update_cache: true
+  # Needed even to compute a check-mode diff; a helper library, not part of the managed service.
+  check_mode: false
+  when: python_deadsnakes_versions | length > 0
+
+# Written by earlier versions of this role (apt_repository). It has no Signed-By, and apt refuses to read
+# the same repository twice with different Signed-By values.
+- name: Remove the old deadsnakes source list
+  ansible.builtin.file:
+    path: "/etc/apt/sources.list.d/ppa_deadsnakes_ppa_{{ ansible_facts['distribution_release'] }}.list"
+    state: absent
+  when: python_deadsnakes_versions | length > 0
+
+- name: Add the deadsnakes PPA
+  ansible.builtin.deb822_repository:
+    name: deadsnakes
+    types:
+      - deb
+    uris: https://ppa.launchpadcontent.net/deadsnakes/ppa/ubuntu
+    suites:
+      - "{{ ansible_facts['distribution_release'] }}"
+    components:
+      - main
+    # Shipped with the role: keyserver responses differ between requests, which would report false changes.
+    signed_by: "{{ lookup('ansible.builtin.file', 'deadsnakes.asc') }}"
+    state: present
   register: python_deadsnakes_repo
   when: python_deadsnakes_versions | length > 0
 
@@ -35,6 +59,7 @@
   ansible.builtin.apt:
     name: "{{ python_deadsnakes_versions | product(['', '-venv', '-dev']) | map('join') | map('regex_replace', '^', 'python') | list }}"
     state: present
+    update_cache: "{{ python_deadsnakes_repo is changed }}"
   when:
     - python_deadsnakes_versions | length > 0
     - python_deadsnakes_repo is not changed or not ansible_check_mode

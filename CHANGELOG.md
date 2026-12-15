@@ -22,6 +22,8 @@ All notable changes to this repository. The format follows [Keep a Changelog](ht
 ### Changed
 
 - Provider lock files are committed for `linux_amd64`, `darwin_arm64` and `windows_amd64`.
+- The Ansible `python` role adds the deadsnakes PPA with `deb822_repository`, because ansible-core 2.25 removes
+  `apt_repository`. Existing hosts are migrated.
 - `compute/ecs` on AWS can use the `CODE_DEPLOY` deployment controller for blue/green releases.
 
 ### Fixed

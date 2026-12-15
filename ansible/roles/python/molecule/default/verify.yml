@@ -14,6 +14,16 @@
         that:
           - python_verify_six['stdout'] == '1.17.0'
 
+    - name: Run the deadsnakes interpreter from its virtualenv
+      ansible.builtin.command: /opt/venvs/py313/bin/python --version
+      register: python_verify_deadsnakes
+      changed_when: false
+
+    - name: Assert the deadsnakes version is used
+      ansible.builtin.assert:
+        that:
+          - python_verify_deadsnakes['stdout'] is match('Python 3\\.13\\.')
+
     - name: Run pipx
       ansible.builtin.command: pipx --version
       changed_when: false
