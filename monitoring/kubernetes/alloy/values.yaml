@@ -122,12 +122,16 @@ controller:
           type: DirectoryOrCreate
 
 # The chart's default ClusterRole can also read every Secret and ConfigMap. This config only lists pods.
+# The chart joins both lists into one, and an empty list renders as invalid YAML, so the pod verbs are split.
 rbac:
   rules:
     - apiGroups: [""]
       resources: [pods]
-      verbs: [get, list, watch]
-  clusterRules: []
+      verbs: [list, watch]
+  clusterRules:
+    - apiGroups: [""]
+      resources: [pods]
+      verbs: [get]
 
 # CRDs for PodLogs are not used here.
 crds:
